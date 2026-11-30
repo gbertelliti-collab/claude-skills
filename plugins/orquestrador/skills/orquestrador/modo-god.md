@@ -90,6 +90,7 @@ Medido no uso real: numa obra de site em modo god, a previa aprovada pelo dono v
 - 2 mestres. Por mestre: 3 operarios ao mesmo tempo e 8 despachos (a planta pode mudar).
 - 3 andares e acabou: os papeis `orq-leitor`, `orq-executor`, `orq-designer`, `orq-revisor` e `orq-engenheiro` nao tem a ferramenta de abrir agente, e o mestre e proibido de chamar agente generico.
 - Mestre que bate no teto para e relata; nao estoura.
+- O limite do Claude Code e da SESSAO inteira: 20 agentes ao mesmo tempo (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` muda), somando mestres, operarios, designers e agentes de workflow de todas as frentes. Obra com mais de 2 mestres: a planta escreve a cota de cada um, (20 - mestres - 2 de folga) / mestres, arredondada pra baixo. Despacho recusado com `Concurrent subagent limit reached` nao se re-tenta: o mestre espera uma entrega dele voltar. `operarios.py vivos` conta os que estao rodando. Medido: num dia de obra com varios mestres foram 91 recusas, e mais de 20 tarefas tiveram de ser anuladas.
 
 ## Onde o modo god quebra
 
@@ -103,6 +104,8 @@ Medido no uso real: numa obra de site em modo god, a previa aprovada pelo dono v
 | contrato implicito entre as frentes | assinatura, campo e mensagem escritos na planta ANTES do despacho |
 | mestre fazendo o trabalho do operario (Opus digitando) | o relatorio traz o CONSUMO; mestre com 0 despacho em frente grande = replaneje |
 | teto furado (agente demais ao mesmo tempo) | teto e o recurso que limita (memoria, 1 emulador, 1 banco) escritos na planta; conferido no `conferir` |
+| a sessao cai no meio da frente e o trabalho do mestre ou do designer some | arquivo de estado do mestre e arquivo de notas do designer no disco, atualizados a cada tarefa; a retomada e agente novo que le estado, notas e diff, com lista fechada do que falta |
+| frentes dividindo a mesma pasta de build: uma larga sem compilar e trava as provas das outras | a planta diz qual pasta e comum; edicao grande em arquivo novo com troca no fim; prova de queda por chave ou em copia, nunca no arquivo comum |
 | operario no modelo errado (o mestre esqueceu o `model`: `orq-*` cai no frontmatter, generico cai na env ou no modelo do mestre) | `model` em TODA chamada do mestre; o `conferir` acusa `SEM-MODELO` |
 | um 4o andar (operario abrindo agente) | papeis de operario nao tem a ferramenta; o `conferir` acusa `ANDAR-3` |
 | operario recebendo brief vago do mestre | brief desenhado, nivel 3 pra tudo que escreve, com as decisoes da planta coladas LITERAIS |

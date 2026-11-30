@@ -227,6 +227,43 @@ class TestCusto(Base):
         self.assertEqual(d["por_papel"]["outros"]["agentes"], 0)
 
 
+    def test_sessao_por_prefixo(self):
+        self.agente([linha("m1")], {"agentType": "orq-leitor", "spawnDepth": 1})
+        r = self.run_c("--sessao", SID[:8], "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("nao achada", r.stderr)
+        d = json.loads(r.stdout)
+        self.assertEqual(d["por_papel"]["orq-leitor"]["agentes"], 1)
+
+    def test_prefixo_ambiguo(self):
+        for sid in ("abcdef12-aa", "abcdef12-bb"):
+            self.agente([linha("m1")], {"agentType": "orq-leitor", "spawnDepth": 1}, sid=sid)
+        r = self.run_c("--sessao", "abcdef12", "--json")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("prefixo ambiguo", r.stderr)
+        self.assertEqual(r.stdout, "")
+
+    def test_id_exato_vence_prefixo(self):
+        for sid in ("abcdef12", "abcdef12-zz"):
+            self.agente([linha("m1")], {"agentType": "orq-leitor", "spawnDepth": 1}, sid=sid)
+        d = self.js("--sessao", "abcdef12")
+        self.assertEqual(d["total"]["agentes"], 1)
+
+    def test_prefixo_curto_ou_sem_par_fica_como_antes(self):
+        self.agente([linha("m1")], {"agentType": "orq-leitor", "spawnDepth": 1})
+        for v in (SID[:5], "naoexiste99"):
+            r = self.run_c("--sessao", v, "--json")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("sessao nao achada", r.stderr)
+            self.assertEqual(json.loads(r.stdout)["total"]["agentes"], 0)
+
+    def test_workflow_tem_papel_proprio(self):
+        self.agente([linha("m1")], {"agentType": "workflow-subagent", "spawnDepth": 1})
+        d = self.js("--sessao", SID)
+        self.assertEqual(d["por_papel"]["workflow-subagent"]["agentes"], 1)
+        self.assertEqual(d["por_papel"]["outros"]["agentes"], 0)
+
+
 class TestPrecos(Base):
     def arq(self, conteudo, nome="precos.json"):
         p = os.path.join(self.tmp, nome)

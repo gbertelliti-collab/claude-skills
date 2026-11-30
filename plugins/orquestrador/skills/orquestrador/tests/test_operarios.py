@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import tempfile
 import unittest
 from datetime import datetime, timedelta
@@ -2527,6 +2528,168 @@ class TestDesign(Base):
         r = self.ficha_json("design")
         self.assertEqual(r["modelo"], "chefe")
         self.assertIsNone(r["experimento"])
+
+
+class TestVivos(Base):
+    desp = TestDespacho.desp
+    bruto = TestDespacho.bruto
+    ctx = TestDespacho.ctx
+
+    def meta(self, nome, finished=None, idade_s=0, sid="s1", tipo="orq-executor", sub="", com_chave=True):
+        base = os.path.join(self.projects, "proj", sid, "subagents", sub)
+        os.makedirs(operarios._long(base), exist_ok=True)
+        d = {"agentType": tipo, "description": "[sonnet:front] " + nome, "spawnDepth": 1}
+        if finished is not None:
+            d["finished"] = finished
+        elif not com_chave:
+            d.pop("finished", None)
+        mp = os.path.join(base, "agent-%s.meta.json" % nome)
+        jp = os.path.join(base, "agent-%s.jsonl" % nome)
+        with io.open(mp, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        with io.open(jp, "w", encoding="utf-8") as f:
+            f.write("{}\n")
+        t = time.time() - idade_s
+        os.utime(jp, (t, t))
+        os.utime(mp, (t, t))
+
+    def vivos(self, sid="s1", env_extra=None):
+        env = dict(self.env)
+        env.update(env_extra or {})
+        p = subprocess.run([sys.executable, SCRIPT, "vivos", "--sessao", sid, "--json"], env=env,
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertNotIn("Traceback", p.stderr)
+        return p.returncode, json.loads(p.stdout)
+
+    def test_conta_so_quem_nao_terminou(self):
+        for i in range(3):
+            self.meta("fim%d" % i, finished=True)
+        self.meta("vivo1")
+        self.meta("vivo2", idade_s=1800)
+        self.meta("resto", idade_s=7 * 3600)          # sessao que caiu: nao conta
+        self.meta("outra", sid="s2")                    # outra sessao: nao conta
+        rc, d = self.vivos()
+        self.assertEqual((rc, d["vivos"], d["limite"]), (0, 2, 20))
+        self.assertEqual([a["agente"] for a in d["agentes"]], ["agent-vivo1", "agent-vivo2"])
+        p = self.run_op("vivos", "--sessao", "s1")
+        self.assertIn("2 agentes vivos na sessao s1", p.stdout)
+        self.assertIn("18 vagas", p.stdout)
+
+    def test_versao_sem_marcador_nao_sabe(self):
+        for i in range(3):
+            self.meta("a%d" % i)
+        rc, d = self.vivos()
+        self.assertEqual((rc, d["vivos"]), (10, None))
+        for i in range(19):
+            self.meta("b%d" % i)
+        self.assertEqual(self.desp("[sonnet:front] cartao", sid="s1").stdout.strip(), "")
+        rc, d = self.vivos(sid="naoexiste")
+        self.assertEqual((rc, d["vivos"]), (10, None))
+
+    def test_marcador_so_em_agente_antigo_ja_vale(self):
+        self.meta("velho", finished=True, idade_s=2 * 86400)
+        self.meta("vivo1")
+        rc, d = self.vivos()
+        self.assertEqual((rc, d["vivos"]), (0, 1))
+
+    def test_conta_agente_em_subpasta(self):
+        self.meta("fim", finished=True)
+        self.meta("w1", sub=os.path.join("workflows", "wf_1"), tipo="workflow-subagent")
+        rc, d = self.vivos()
+        self.assertEqual((rc, d["vivos"]), (0, 1))
+
+    def test_despacho_avisa_perto_do_limite(self):
+        self.meta("fim", finished=True)
+        for i in range(17):
+            self.meta("v%d" % i)
+        self.assertEqual(self.desp("[sonnet:front] cartao", sid="s1").stdout.strip(), "")
+        self.meta("v17")
+        c = self.ctx(self.desp("[sonnet:front] cartao", sid="s1"))
+        self.assertIn("18 agentes vivos nesta sessao", c)
+        self.assertIn("acima de 20", c)
+        self.assertIn("nao re-tente", c)
+        # agente que nao e da skill continua sem aviso, e outra sessao tambem
+        p = self.desp("Explore the repo", st="Explore", model=None, prompt="x", sid="s1")
+        self.assertEqual(p.stdout.strip(), "")
+        self.assertEqual(self.desp("[sonnet:front] cartao", sid="s2").stdout.strip(), "")
+
+    def test_limite_pequeno_nao_avisa_sem_agente_vivo(self):
+        self.meta("fim", finished=True)
+        for lim in ("1", "2"):
+            p = self.desp("[sonnet:front] cartao", sid="s1",
+                          env_extra={"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": lim})
+            self.assertEqual(p.stdout.strip(), "", lim)
+        self.meta("v0")
+        c = self.ctx(self.desp("[sonnet:front] cartao", sid="s1",
+                               env_extra={"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "2"}))
+        self.assertIn("1 agentes vivos", c)
+
+    def test_sessao_em_duas_pastas_conta_uma_vez(self):
+        self.meta("fim", finished=True)
+        for i in range(3):
+            self.meta("v%d" % i)
+        outra = os.path.join(self.projects, "outro-projeto", "s1", "subagents")
+        shutil.copytree(os.path.join(self.projects, "proj", "s1", "subagents"), outra)
+        rc, d = self.vivos()
+        self.assertEqual((rc, d["vivos"]), (0, 3))
+
+    def test_limite_vem_da_variavel(self):
+        self.meta("fim", finished=True)
+        for i in range(3):
+            self.meta("v%d" % i)
+        env = {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "5"}
+        c = self.ctx(self.desp("[sonnet:front] cartao", sid="s1", env_extra=env))
+        self.assertIn("3 agentes vivos", c)
+        self.assertIn("acima de 5", c)
+        rc, d = self.vivos(env_extra=env)
+        self.assertEqual(d["limite"], 5)
+        rc, d = self.vivos(env_extra={"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "torto"})
+        self.assertEqual(d["limite"], 20)
+
+    def test_modelo_grande_avisa_com_os_numeros_do_registro(self):
+        self.grava("front", "opus", "de_primeira", n=2, brief=3, tokens_saida=200000)
+        self.grava("front", "opus", "corrigido", n=2, brief=3, tokens_saida=200000)
+        self.grava("front", "sonnet", "de_primeira", n=4, brief=3, tokens_saida=20000)
+        c = self.ctx(self.desp("[opus:front] cartao", model="opus", sid="s1"))
+        self.assertIn("opus em execucao: a ficha manda sonnet brief 3 pra front", c)
+        self.assertIn("No registro: opus 2/4 de primeira", c)
+        self.assertIn("sonnet 4/4 de primeira", c)
+
+    def test_modelo_grande_sem_historico_nao_inventa_numero(self):
+        c = self.ctx(self.desp("[opus:front] cartao", model="opus", sid="s1"))
+        self.assertIn("opus em execucao", c)
+        self.assertNotIn("No registro", c)
+
+    def test_modelo_grande_avisa_de_novo_no_outro_dia(self):
+        os.makedirs(os.path.dirname(self.registro), exist_ok=True)
+        with io.open(os.path.join(os.path.dirname(self.registro), "despacho-avisos.json"),
+                     "w", encoding="utf-8") as f:
+            json.dump({"s1": ["opus:front", "opus:front:2000-01-01"]}, f)
+        a = self.ctx(self.desp("[opus:front] cartao", model="opus", sid="s1"))
+        b = self.ctx(self.desp("[opus:front] cartao", model="opus", sid="s1"))
+        self.assertIn("opus em execucao", a)
+        self.assertNotIn("opus em execucao", b)
+
+    def test_registrar_avisa_agente_longo(self):
+        import argparse
+        import contextlib
+
+        def avisos(**kw):
+            rec = {"id": "x", "resultado": "de_primeira", "tipo": "edicao-logica", "modelo": "sonnet"}
+            rec.update(kw)
+            args = argparse.Namespace(experimento=True, erro=None, licao="x", achados=None)
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                operarios._avisos_registrar(rec, args)
+            return buf.getvalue()
+
+        self.assertIn("agente longo (250 respostas, contexto ate 400 mil)",
+                      avisos(respostas=250, contexto_max=400000))
+        self.assertIn("agente longo (200 respostas)", avisos(respostas=200))
+        self.assertNotIn("agente longo", avisos(respostas=199, contexto_max=400000))
+        self.assertNotIn("agente longo", avisos(respostas=400, tipo="coordenacao"))
+        self.assertNotIn("agente longo", avisos(respostas=400, resultado="anulado"))
+        self.assertNotIn("agente longo", avisos())
 
 
 class TestReprovar(Base):

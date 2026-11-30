@@ -188,6 +188,20 @@ On 2026-11-24 the log said screens were going well (14 of 16 screen tasks passed
 | The log had no way to know the owner rejected it after "done". | `operarios.py reprovar` removes the "first check" from the task and stores the error with its class; three rejections of the same kind become a scorecard warning. |
 | The lead only found the routing mistake afterwards. | The dispatch hook warns on the spot: design on Sonnet or Haiku, design sent to `orq-executor`, a design brief with no screenshot or no reference, and a `front` task that looks like design. |
 
+### What one more week showed
+
+On 2026-11-30 the log had 862 tasks. Of the 412 new ones, almost all came from one large god-mode job with several foremen at once. The analysis read the log and that job's transcripts (the numbers at the top of this section are still the 2026-11-23 snapshot).
+
+| what use showed | what the plugin does now |
+|---|---|
+| In a single day, 91 dispatches were refused by Claude Code's limit of 20 agents per session. One foreman retried 26 times and more than 20 tasks had to be voided. | `operarios.py vivos` counts the agents still running and the dispatch hook warns when 2 slots are left. A refused dispatch is not retried: wait for a delivery to come back. In god mode the plan splits the quota among the foremen. |
+| 8 of the week's errors were the shared folder left not compiling (up to 17 minutes, blocking everyone else's checks) or a revert-to-prove test leaking into another front. | In a shared folder, the proof that a test fails without the change uses a switch that turns the change off, asked for in the brief, or a copy. A large change is born in a new file and swapped in at the end. |
+| In the measured job, agents with more than 120 replies were 14% of the agents and took 60% of the agents' cost: every reply re-reads a context that only grows. Two screen tasks stopped at 133 and 98 replies when the session dropped. | A long task gets a notes file in the brief, and the continuation goes to a new worker that reads the notes. `registrar` warns when a task closed with 200 replies or more. |
+| In the same job, Opus and Fable as executors added up to 17% of the cost, and the larger-model warning fired only once per task type in the whole session, which lasted weeks. | The warning fires once a day and carries each model's first-check rate and output from your own log. |
+| The cost report lumped 138 workflow agents into "others" and only took the full session id. | `custo.py` has its own row for workflow agents and accepts an id prefix. |
+
+One warning from the previous round worked: reviews logged with a score went from 3 of 8 to 34 of 42, with 185 findings and 156 confirmed by the lead. The size rule, on the other hand, stopped showing in the first-check rate (72% under 30 replies, 77% above) and the scorecard dropped its `tamanho:` line by itself; size still weighs on cost.
+
 > [!NOTE]
 > Read the numbers at the size they have: one user and a few days of use. "First check" means it passed the lead's first check, and the lead runs the acceptance check itself. Cost is tokens weighted by each model's API price, not an invoice. Your scorecard starts empty and will reach your own numbers.
 
@@ -349,7 +363,7 @@ Claude Code's `skillOverrides` setting does not apply to plugin skills, so it is
 ### The engine
 
 ```bash
-python <skill folder>/operarios.py <status|ficha|registrar|reclassificar|reprovar|conferir|retomar|despacho|resumo|atualizar|atualizacao>
+python <skill folder>/operarios.py <status|ficha|registrar|reclassificar|reprovar|conferir|retomar|vivos|despacho|resumo|atualizar|atualizacao>
 python <skill folder>/custo.py [--do-registro] [--precos tabela.json] [--mostrar-precos]
 ```
 

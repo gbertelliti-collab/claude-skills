@@ -3,7 +3,7 @@
 
 Uso:
   python custo.py --do-registro      sessoes citadas no registro do orquestrador
-  python custo.py --sessao <ID>      so uma sessao
+  python custo.py --sessao <ID>      so uma sessao (aceita prefixo unico de 6+ caracteres)
   python custo.py                    sessao atual (env CLAUDE_CODE_SESSION_ID)
   opcoes: --json  --top N  --precos ARQUIVO  --mostrar-precos
   --precos: JSON que sobrescreve/acrescenta precos (veja --mostrar-precos); --mostrar-precos imprime a tabela e sai.
@@ -92,7 +92,7 @@ MULT_ESCRITA_1H = 2.0
 
 BS = chr(92)
 PAPEIS = ["chefe", "orq-leitor", "orq-executor", "orq-designer", "orq-revisor", "orq-mestre", "orq-engenheiro",
-          "general-purpose", "outros"]
+          "workflow-subagent", "general-purpose", "outros"]
 NIVEIS = ["0", "1", "2", "3+"]
 
 
@@ -271,6 +271,28 @@ def _linha(sessao, arquivo, desc, papel, nivel, resp):
         "_parc": {k: tot[k] for k in ("entrada", "leitura_cache", "escrita_cache", "saida")},
         "_resp": resp,
     }
+
+
+def resolver_sessao(valor, projects):
+    """Devolve (id, erro). Aceita id exato ou prefixo unico de 6+ caracteres; sem par, devolve o valor como veio."""
+    ids = set()
+    for e in _scan(projects):
+        if not e.is_dir():
+            continue
+        base = os.path.join(projects, e.name)
+        for f in _scan(base):
+            if f.is_file() and f.name.endswith(".jsonl"):
+                ids.add(f.name[:-len(".jsonl")])
+            elif f.is_dir() and os.path.isdir(_long(os.path.join(base, f.name, "subagents"))):
+                ids.add(f.name)
+    if valor in ids or len(valor) < 6:
+        return valor, None
+    casam = sorted(i for i in ids if i.startswith(valor))
+    if len(casam) == 1:
+        return casam[0], None
+    if len(casam) > 1:
+        return None, "prefixo ambiguo: %s casa com %d sessoes: %s" % (valor, len(casam), ", ".join(casam[:5]))
+    return valor, None
 
 
 def coletar(sessoes, projects):
@@ -500,8 +522,13 @@ def main(argv=None):
     if a.mostrar_precos:
         print(json.dumps(PRECO, ensure_ascii=False, indent=1, sort_keys=True))
         return 0
+    projects = os.environ.get("ORQ_PROJECTS") or os.path.join(os.path.expanduser("~"), ".claude", "projects")
     if a.sessao:
-        sessoes = [a.sessao]
+        sid, erro = resolver_sessao(a.sessao, projects)
+        if erro:
+            sys.stderr.write(erro + "\n")
+            return 2
+        sessoes = [sid]
     elif a.do_registro:
         sessoes = _registro_sessoes()
     else:
@@ -510,7 +537,6 @@ def main(argv=None):
             sys.stderr.write("sem sessao: passe --sessao ou --do-registro\n")
             return 2
         sessoes = [s]
-    projects = os.environ.get("ORQ_PROJECTS") or os.path.join(os.path.expanduser("~"), ".claude", "projects")
     agentes, sem = coletar(sessoes, projects)
     res = agregar(agentes, sessoes, sem, a.top)
     res["precos"] = {"lido_em": PRECO_LIDO_EM, "arquivo": caminho, "sobrescritos": sobrescritos}

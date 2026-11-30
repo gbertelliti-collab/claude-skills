@@ -729,6 +729,12 @@ def _retomar(args):
             print("  ... e mais %d" % (len(sem) - 15))
     if res:
         print("registrados: " + ", ".join("%d %s" % (v, k) for k, v in res))
+    try:
+        vv = agentes_vivos(sessao)
+    except Exception:
+        vv = None
+    if vv:
+        print("agentes vivos agora: %d (o Claude Code recusa despacho acima de %d)" % (len(vv), limite_agentes()))
     print("proximo passo do chefe: reler o arquivo de estado se houver, rodar `conferir` e dizer "
           "ao usuario quem esta vivo e o que falta.")
     return 0
@@ -1234,6 +1240,20 @@ def _avisos_registrar(rec, args):
         if tipo == "revisao" and res != "anulado" and getattr(args, "achados", None) is None:
             print("AVISO: revisao sem --achados/--confirmados: o placar do revisor fica sem dado "
                   "(0 e 0 tambem vale).", file=sys.stderr)
+    except Exception:
+        pass
+    try:
+        resp = rec.get("respostas")
+        if (isinstance(resp, int) and not isinstance(resp, bool) and resp >= AGENTE_LONGO
+                and tipo != "coordenacao" and res != "anulado"):
+            ctx = rec.get("contexto_max")
+            extra = ""
+            if isinstance(ctx, int) and not isinstance(ctx, bool) and ctx > 0:
+                extra = ", contexto ate %d mil" % round(ctx / 1000.0)
+            print("AVISO: agente longo (%d respostas%s): cada resposta rele o contexto inteiro, entao o "
+                  "fim da tarefa custa bem mais que o comeco. Na proxima: entregas menores com arquivo de "
+                  "notas, e a continuacao vai pra operario novo que le as notas." % (resp, extra),
+                  file=sys.stderr)
     except Exception:
         pass
 
@@ -1905,6 +1925,126 @@ def _gravar_atomico(path, conteudo):
         raise
 
 
+# ----------------------------------------------------------------------------
+# Agentes vivos (limite de agentes ao mesmo tempo)
+# ----------------------------------------------------------------------------
+LIMITE_AGENTES_PADRAO = 20   # o Claude Code recusa o despacho acima disso ("Concurrent subagent limit reached")
+FOLGA_AGENTES = 2            # o aviso sai quando faltam ate 2 vagas
+VIVO_JANELA_S = 6 * 3600     # sem "finished" e parado ha mais que isso = resto de sessao que caiu
+AGENTE_LONGO = 200           # respostas a partir das quais o registrar avisa do custo
+
+
+def limite_agentes():
+    v = (os.environ.get("CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS") or "").strip()
+    try:
+        n = int(v)
+    except ValueError:
+        return LIMITE_AGENTES_PADRAO
+    return n if n >= 1 else LIMITE_AGENTES_PADRAO
+
+
+def agentes_vivos(sessao, agora=None):
+    """Agentes da sessao que o Claude Code ainda nao marcou como terminados (meta.json sem
+    "finished": true) e com atividade nas ultimas VIVO_JANELA_S. Conta todos os andares e todo
+    tipo de agente, que e como o limite do Claude Code conta. Lista do mais recente pro mais parado.
+    None = nao da pra saber (sem sessao, sem agentes, ou versao que nao grava "finished")."""
+    if not sessao:
+        return None
+    agora = time.time() if agora is None else agora
+    try:
+        projetos = [e.path for e in os.scandir(_long(p_projects())) if e.is_dir()]
+    except OSError:
+        return None
+    recentes, antigos = [], []
+    vistos = set()   # a mesma sessao pode aparecer em duas pastas de projeto: cada agente conta uma vez
+    for proj in projetos:
+        sub = os.path.join(proj, sessao, "subagents")
+        if not os.path.isdir(sub):
+            continue
+        for raiz, _dirs, arqs in os.walk(sub):
+            for nome in arqs:
+                if not (nome.startswith("agent-") and nome.endswith(".meta.json")):
+                    continue
+                if nome in vistos:
+                    continue
+                vistos.add(nome)
+                mp = os.path.join(raiz, nome)
+                try:
+                    mt = os.stat(mp[:-len(".meta.json")] + ".jsonl").st_mtime
+                except OSError:
+                    try:
+                        mt = os.stat(mp).st_mtime
+                    except OSError:
+                        continue
+                (recentes if agora - mt <= VIVO_JANELA_S else antigos).append((mt, mp))
+    if not recentes and not antigos:
+        return None
+    marca = False   # esta versao do Claude Code grava "finished"?
+    vivos = []
+    for mt, mp in recentes:
+        try:
+            meta = _ler_json(mp)
+        except Exception:
+            continue
+        if not isinstance(meta, dict):
+            continue
+        if "finished" in meta:
+            marca = True
+        if meta.get("finished") is True:
+            continue
+        papel = meta.get("agentType")
+        desc = meta.get("description")
+        vivos.append({"agente": os.path.basename(mp)[:-len(".meta.json")],
+                      "papel": papel if isinstance(papel, str) else "?",
+                      "descricao": _limpar(desc) if isinstance(desc, str) else "",
+                      "parado_s": max(0, int(agora - mt))})
+    if not marca:
+        for mt, mp in sorted(antigos, reverse=True)[:40]:
+            try:
+                meta = _ler_json(mp)
+            except Exception:
+                continue
+            if isinstance(meta, dict) and "finished" in meta:
+                marca = True
+                break
+    if not marca:
+        return None
+    vivos.sort(key=lambda a: a["parado_s"])
+    return vivos
+
+
+def _dur_curta(s):
+    if s < 90:
+        return "%d s" % s
+    if s < 5400:
+        return "%d min" % round(s / 60.0)
+    return "%.1f h" % (s / 3600.0)
+
+
+def cmd_vivos(args):
+    sessao = args.sessao or sessao_atual()
+    if not sessao:
+        print("erro: sem sessao (use --sessao ID ou rode dentro do Claude Code)", file=sys.stderr)
+        return 2
+    v = agentes_vivos(sessao)
+    lim = limite_agentes()
+    if args.json:
+        print(json.dumps({"sessao": sessao, "limite": lim, "vivos": None if v is None else len(v),
+                          "agentes": v or []}, ensure_ascii=False))
+        return 0 if v is not None else 10
+    if v is None:
+        print("nao deu pra contar os agentes vivos da sessao %s (sem agentes, ou esta versao do "
+              "Claude Code nao marca agente terminado)" % sessao)
+        return 10
+    print("%d agente%s vivo%s na sessao %s (o Claude Code recusa acima de %d; %d vaga%s)" % (
+        len(v), "" if len(v) == 1 else "s", "" if len(v) == 1 else "s", sessao[:8], lim,
+        max(0, lim - len(v)), "" if lim - len(v) == 1 else "s"))
+    for a in v[:40]:
+        print("  %-16s parado ha %-8s | %s" % (a["papel"].rsplit(":", 1)[-1][:16], _dur_curta(a["parado_s"]),
+                                              a["descricao"][:80]))
+    return 0
+
+
 _TAG_DESPACHO = re.compile(r"^\s*\[\s*([^:\]\s]+)\s*:\s*([^\]]+?)\s*\]")
 
 
@@ -2001,6 +2141,16 @@ def avaliar_despacho(d, regs=None):
     valido = tag_tipo in TIPOS
     sessao = d.get("session_id")
     sessao = sessao if isinstance(sessao, str) and sessao else sessao_atual()
+    try:
+        vivos = agentes_vivos(sessao)
+    except Exception:
+        vivos = None
+    lim = limite_agentes()
+    if vivos is not None and len(vivos) >= max(1, lim - FOLGA_AGENTES):
+        av.insert(0, "%d agentes vivos nesta sessao e o Claude Code recusa o despacho acima de %d (contam os "
+                     "operarios dos mestres): segure este ate uma entrega voltar. Se vier \"Concurrent "
+                     "subagent limit\", nao re-tente: espere, ou faca voce o que for pequeno, e registre "
+                     "anulado uma vez so" % (len(vivos), lim))
     pn = _sem_acento(prompt)
     dn = _sem_acento(desc)
     if tag_tipo == "design":
@@ -2037,11 +2187,24 @@ def avaliar_despacho(d, regs=None):
         if regs is None:
             regs = ler_registro()
         rota = rota_tipo(regs, tag_tipo)
-        if quer_f and rota["modelo"] in ("haiku", "sonnet") and not _ja_avisou(sessao, "%s:%s" % (grande, tag_tipo)):
-            av.append("%s em execucao: a ficha manda %s brief %d pra %s. Modelo maior nao compra "
-                      "acerto: tarefa menor e brief nivel 3 primeiro. Se foi ordem do usuario ou "
-                      "regra do projeto, siga." % (grande, rota["modelo"], rota["brief"], tag_tipo))
-            _marcar_avisou(sessao, "%s:%s" % (grande, tag_tipo))
+        chave_f = "%s:%s:%s" % (grande, tag_tipo, time.strftime("%Y-%m-%d"))   # 1x por dia, por sessao
+        if quer_f and rota["modelo"] in ("haiku", "sonnet") and not _ja_avisou(sessao, chave_f):
+            msg = ("%s em execucao: a ficha manda %s brief %d pra %s. Modelo maior nao compra "
+                   "acerto: tarefa menor e brief nivel 3 primeiro. Se foi ordem do usuario ou "
+                   "regra do projeto, siga." % (grande, rota["modelo"], rota["brief"], tag_tipo))
+            st = rota.get("stats") if isinstance(rota.get("stats"), dict) else {}
+            sg, sr = st.get(grande), st.get(rota["modelo"])
+            if (isinstance(sg, dict) and isinstance(sr, dict)
+                    and sg.get("n", 0) >= 3 and sr.get("n", 0) >= 3):
+                def _linha_st(nome, s):
+                    t = "%s %d/%d de primeira" % (nome, s.get("de_primeira", 0), s["n"])
+                    tok = s.get("tok_med")
+                    if isinstance(tok, (int, float)) and tok > 0:
+                        t += ", ~%dk de saida por tarefa" % round(tok / 1000.0)
+                    return t
+                msg += " No registro: %s; %s." % (_linha_st(grande, sg), _linha_st(rota["modelo"], sr))
+            av.append(msg)
+            _marcar_avisou(sessao, chave_f)
         ex = rota.get("experimento")
         if (quer_g and rota["modelo"] in ESCADA and rota["modelo"] in efetivo and ex
                 and ex["modelo"] in ESCADA
@@ -2586,6 +2749,12 @@ def montar_parser():
     t.add_argument("--json", action="store_true")
     t.add_argument("--hook", action="store_true", help="modo silencioso para hook de sessao")
     t.set_defaults(fn=cmd_retomar)
+
+    t = sub.add_parser("vivos", help="quantos agentes da sessao ainda estao rodando (o Claude Code "
+                                     "recusa despacho acima do limite)")
+    t.add_argument("--sessao", help="id da sessao (padrao: sessao atual)")
+    t.add_argument("--json", action="store_true")
+    t.set_defaults(fn=cmd_vivos)
 
     t = sub.add_parser("despacho", help="avalia o despacho de um operario (JSON do hook PreToolUse em stdin)")
     t.add_argument("--hook", action="store_true", help="saida JSON para hook; nunca falha")

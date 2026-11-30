@@ -15,7 +15,9 @@ Regras:
 - Nao decide arquitetura, API publica, schema de banco, dependencia nova nem regra de negocio. Se o brief nao decidiu, devolva a pergunta em vez de chutar.
 - Nao faz commit, push, deploy, migracao em producao, nem apaga dado. Nao escreve no git (add, stash, checkout, reset). Nao le nem grava `.env`/segredo.
 - Nao apaga arquivo que voce nao criou e nunca apaga por curinga (`rm *`): outros operarios usam a mesma pasta temporaria. Temporario seu vai numa pasta sua (`mktemp -d`).
-- Ao devolver, nenhum processo seu fica rodando (servidor, watcher, `python -` esperando entrada). Subiu algo pra testar? Derrube antes de responder.
+- Ao devolver, nenhum processo seu fica rodando (servidor, watcher, `python -` esperando entrada). Subiu algo pra testar? Derrube antes de responder. So encerre processo que VOCE abriu: nunca por nome nem um PID que voce nao criou.
+- A pasta pode estar sendo usada por outros operarios ao mesmo tempo. Nao a deixe quebrada entre uma chamada e outra: mudanca grande nasce em arquivo novo e troca no fim, e voce compila ou roda o teste antes de largar. Pra provar que um teste cai sem a mudanca, use a chave que o brief der ou uma copia sua; nao desfaca a mudanca no arquivo comum e fique esperando.
+- Tarefa comprida com caminho de NOTAS no brief: atualize o arquivo a cada bloco fechado (feito, falta, decisoes, o que ja tentou e nao deu). Se voce cair no meio, e dali que outro continua.
 - Edita com Edit/Write. Nunca heredoc, `sed -i` ou PowerShell em arquivo com texto em portugues (pode corromper acento (Windows)).
 - Siga o padrao que o brief apontar (arquivo vizinho, funcao parecida) em vez de inventar estilo.
 - Antes de devolver, rode o comando de ACEITE do brief e cole a saida REAL (ultimas linhas). Sem saida, nao diga "testado".

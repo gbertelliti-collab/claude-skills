@@ -2,6 +2,25 @@
 
 O plugin não tem número de versão: cada commit na `main` chega em quem instalou (veja "Receber atualizações" no README). As entradas abaixo são por data.
 
+## 2026-11-30: limite de agentes, pasta dividida e agente longo
+
+Mais uma semana de uso: o registro foi a 862 tarefas, 412 novas, quase todas de uma obra grande em modo god com vários mestres. Os números estão no README ("O que mais uma semana mostrou").
+
+### Novo
+
+- **`operarios.py vivos`.** Conta os agentes da sessão que ainda estão rodando, pelo marcador que o Claude Code grava quando cada um termina (agente parado há mais de 6 horas sem o marcador é resto de sessão que caiu e não conta). `--json` para script. Em versão do Claude Code que não grava o marcador, o comando diz que não deu para contar.
+- **Aviso de limite no hook de despacho.** O Claude Code recusa o despacho acima de 20 agentes por sessão (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` muda o número), e contam os operários dos mestres. O hook avisa quando faltam 2 vagas. Num único dia de uso foram 91 recusas, 26 do mesmo mestre insistindo.
+- **Regras para o limite:** recusou, não se tenta de novo; espera uma entrega voltar ou faz o que é pequeno; `anulado` uma vez. No modo god, a planta escreve a cota de cada mestre.
+- **Pasta dividida entre operários.** A prova de queda não edita o arquivo comum: usa uma chave que desliga a mudança, pedida no brief, ou uma cópia. Mudança grande nasce em arquivo novo e troca no fim. O executor só encerra processo que ele mesmo abriu.
+- **Arquivo de notas em tarefa comprida.** O brief dá o caminho, o operário atualiza a cada bloco, e a continuação (depois de umas 150 respostas, ou quando a sessão cai) vai para operário novo que lê as notas. O `orq-designer` mantém as notas mesmo sem o brief pedir.
+- **Aviso de agente longo no `registrar`:** tarefa que fechou com 200 respostas ou mais.
+- **`custo.py --sessao` aceita prefixo** único do id (6 caracteres ou mais), e os agentes de workflow têm linha própria na tabela por papel.
+
+### Mudou
+
+- O aviso "modelo maior em execução" passou de uma vez por sessão para uma vez por dia, e traz o acerto e a saída de cada modelo no seu registro quando há pelo menos 3 tarefas de cada.
+- O `retomar` (e o hook de início de sessão) diz quantos agentes estão vivos quando há algum.
+
 ## 2026-11-24: design tem tipo, autor e prova próprios
 
 O registro dizia que as telas iam bem (14 de 16 de primeira nas 24 horas anteriores) e o dono achou o visual de um site inteiro ruim: "de primeira" media o aceite de build e teste, não a tela. A prévia aprovada tinha sido refeita por 13 operários Sonnet, um pedaço cada, sem skill de design. Detalhe no README ("Design é a exceção").

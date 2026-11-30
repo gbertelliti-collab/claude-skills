@@ -188,6 +188,20 @@ Em 24/11/2026 o registro dizia que as telas iam bem (14 de 16 tarefas de tela de
 | O registro não tinha como saber que o dono reprovou depois do "pronto". | `operarios.py reprovar` tira o "de primeira" da tarefa e grava o erro com classe; três reprovações do mesmo tipo viram aviso na ficha. |
 | O chefe só descobria o erro de rota depois. | O hook de despacho avisa na hora: design em Sonnet ou Haiku, design para o `orq-executor`, brief de design sem print ou sem referência, e `front` com cara de design. |
 
+### O que mais uma semana mostrou
+
+Em 30/11/2026 o registro tinha 862 tarefas. Das 412 novas, quase todas vieram de uma obra grande em modo god, com vários mestres ao mesmo tempo. A análise leu o registro e os transcripts dessa obra (os números do topo desta seção continuam sendo os do retrato de 23/11).
+
+| o que o uso mostrou | o que o plugin faz agora |
+|---|---|
+| Num único dia, 91 despachos foram recusados pelo limite de 20 agentes por sessão do Claude Code. Um mestre insistiu 26 vezes e mais de 20 tarefas tiveram de ser anuladas. | `operarios.py vivos` conta os agentes que ainda estão rodando e o hook de despacho avisa quando faltam 2 vagas. Recusou, não se tenta de novo: espera uma entrega voltar. No modo god a planta divide a cota entre os mestres. |
+| 8 erros da semana foram a pasta comum largada sem compilar (até 17 minutos, travando as provas dos outros) ou a prova de queda vazando para outra frente. | Em pasta dividida, a prova de queda é por uma chave que desliga a mudança, pedida no brief, ou em cópia. Mudança grande nasce em arquivo novo e troca no fim. |
+| Na obra medida, os agentes com mais de 120 respostas eram 14% e levaram 60% do custo dos agentes: cada resposta relê um contexto que só cresce. Duas tarefas de tela pararam com 133 e 98 respostas quando a sessão caiu. | Tarefa comprida leva arquivo de notas no brief, e a continuação vai para um operário novo que lê as notas. O `registrar` avisa quando a tarefa fechou com 200 respostas ou mais. |
+| Na mesma obra, Opus e Fable como executores somaram 17% do custo, e o aviso de modelo maior saía uma única vez por tipo de tarefa na sessão inteira, que durou semanas. | O aviso sai uma vez por dia e traz o acerto e a saída de cada modelo no seu registro. |
+| O relatório de custo juntava 138 agentes de workflow em "outros" e só aceitava o id inteiro da sessão. | `custo.py` tem linha própria para agentes de workflow e aceita um prefixo do id. |
+
+Um aviso da rodada anterior funcionou: as revisões registradas com placar passaram de 3 em 8 para 34 em 42, com 185 achados e 156 confirmados pelo chefe. A regra do tamanho, por outro lado, deixou de aparecer na taxa de acerto (72% abaixo de 30 respostas, 77% acima) e a ficha parou de mostrar a linha `tamanho:` sozinha; o tamanho continua pesando no custo.
+
 > [!NOTE]
 > Leia os números com o tamanho que eles têm: um usuário e poucos dias de uso. "De primeira" quer dizer que passou na primeira conferência do chefe, que roda o aceite ele mesmo. Custo é token ponderado pelo preço de API de cada modelo, não fatura. A sua ficha começa vazia e vai chegar aos seus próprios números.
 
@@ -349,7 +363,7 @@ A configuração `skillOverrides` do Claude Code não vale para skill de plugin,
 ### O motor
 
 ```bash
-python <pasta da skill>/operarios.py <status|ficha|registrar|reclassificar|reprovar|conferir|retomar|despacho|resumo|atualizar|atualizacao>
+python <pasta da skill>/operarios.py <status|ficha|registrar|reclassificar|reprovar|conferir|retomar|vivos|despacho|resumo|atualizar|atualizacao>
 python <pasta da skill>/custo.py [--do-registro] [--precos tabela.json] [--mostrar-precos]
 ```
 

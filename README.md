@@ -41,7 +41,7 @@ Depois é só pedir trabalho com 2 ou mais partes ("usa os operários", "divide 
 
 <!-- uso-real:periodo:inicio -->
 
-Tudo abaixo saiu do registro do próprio motor e dos transcripts do Claude Code, em trabalho de verdade entre 15 e 23/11/2026. Nada é estimativa: são contagens. O retrato agregado está em [`docs/uso-real.json`](docs/uso-real.json) e os gráficos são gerados dele por [`docs/graficos.py`](docs/graficos.py).
+Tudo abaixo saiu do registro do próprio motor e dos transcripts do Claude Code, em trabalho de verdade entre 15 e 30/11/2026. Nada é estimativa: são contagens. O retrato agregado está em [`docs/uso-real.json`](docs/uso-real.json) e os gráficos são gerados dele por [`docs/graficos.py`](docs/graficos.py).
 
 <!-- uso-real:periodo:fim -->
 
@@ -51,7 +51,7 @@ Tudo abaixo saiu do registro do próprio motor e dos transcripts do Claude Code,
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/numeros-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/numeros-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/numeros-claro-estreito.svg">
-  <img alt="276 tarefas delegadas, 84% aprovadas de primeira, 4 voltaram para o chefe, 4,9% do custo nos agentes Haiku e Sonnet" src="docs/img/numeros-claro.svg" width="100%">
+  <img alt="819 tarefas delegadas, 81% aprovadas de primeira, 10 voltaram para o chefe, 9,5% do custo nos agentes Haiku e Sonnet" src="docs/img/numeros-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-numeros:fim -->
@@ -64,16 +64,16 @@ Tudo abaixo saiu do registro do próprio motor e dos transcripts do Claude Code,
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/tipos-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/tipos-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/tipos-claro-estreito.svg">
-  <img alt="Resultado por tipo de tarefa: revisão 70 de 70 de primeira; edição lógica 41 de 61 de primeira; front 30 de 42 de primeira; leitura 35 de 36 de primeira; pesquisa web 15 de 15 de primeira; coordenação 13 de 13 de primeira; teste 9 de 11 de primeira; debug 4 de 7 de primeira; texto 5 de 7 de primeira; dados e SQL 4 de 4 de primeira; outros 3 tipos 5 de 10 de primeira" src="docs/img/tipos-claro.svg" width="100%">
+  <img alt="Resultado por tipo de tarefa: edição lógica 147 de 211 de primeira; revisão 143 de 144 de primeira; leitura 88 de 89 de primeira; front 58 de 78 de primeira; pesquisa web 70 de 74 de primeira; coordenação 33 de 43 de primeira; teste 32 de 39 de primeira; design 17 de 33 de primeira; debug 21 de 28 de primeira; texto 9 de 11 de primeira; busca 8 de 9 de primeira; dados e SQL 7 de 7 de primeira; edição mecânica 6 de 6 de primeira; outro tipo 28 de 47 de primeira" src="docs/img/tipos-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-tipos:fim -->
 
 <!-- uso-real:tipos-texto:inicio -->
 
-- **Ler, pesquisar e revisar:** 122 de 123 tarefas passaram de primeira; o Haiku recebeu 38 delas e passou 38 de primeira.
-- **Escrever código (edição lógica e front):** 71 de 103 passaram de primeira; das outras 32, 31 o próprio operário corrigiu e 1 o chefe terminou.
-- **No total:** das 45 que não passaram de primeira, 41 o próprio operário corrigiu em até 3 rodadas e 4 o chefe terminou.
+- **Ler, pesquisar e revisar:** 309 de 316 tarefas passaram de primeira; o Haiku recebeu 81 delas e passou 79 de primeira.
+- **Escrever código (edição lógica e front):** 205 de 289 passaram de primeira; das outras 84, 82 o próprio operário corrigiu e 2 o chefe terminou.
+- **No total:** das 152 que não passaram de primeira, 142 o próprio operário corrigiu em até 3 rodadas e 10 o chefe terminou.
 
 <!-- uso-real:tipos-texto:fim -->
 
@@ -83,14 +83,14 @@ Ler, pesquisar e revisar é o que mais vale delegar. Escrever código é onde a 
 
 | modelo | tarefas | de primeira | respostas por tarefa | saída por tarefa | contexto máximo |
 |---|---:|---:|---:|---:|---:|
-| Haiku | 43 | 42 (98%) | 5 | 11 mil tokens | 101 mil |
-| Sonnet | 165 | 133 (81%) | 13 | 15 mil tokens | 102 mil |
-| Opus | 65 | 53 (82%) | 54 | 82 mil tokens | 268 mil |
-| Fable | 3 | 3 (100%) | 43 | 78 mil tokens | 270 mil |
+| Haiku | 93 | 90 (97%) | 6 | 12 mil tokens | 101 mil |
+| Sonnet | 508 | 401 (79%) | 17 | 17 mil tokens | 116 mil |
+| Opus | 191 | 156 (82%) | 68 | 105 mil tokens | 348 mil |
+| Fable | 27 | 20 (74%) | 29 | 85 mil tokens | 232 mil |
 
 <!-- uso-real:modelos:fim -->
 
-As três últimas colunas são medianas. A taxa geral engana quando os modelos fizeram trabalhos diferentes: mais da metade das tarefas do Opus foi revisão e coordenação, que quase sempre contam como "de primeira". Escrevendo código (edição lógica e front) ele passou menos da metade de primeira, contra três em cada quatro do Sonnet, em tarefas bem maiores, como mostram as colunas de respostas e de saída. A tabela completa abaixo separa por tipo.
+As três últimas colunas são medianas. A taxa geral engana quando os modelos fizeram trabalhos diferentes: mais da metade das tarefas do Opus foi revisão e coordenação, e a revisão quase sempre conta como "de primeira". Escrevendo código (edição lógica e front) ele passou de primeira menos vezes que o Sonnet, em tarefas bem maiores, como mostram as colunas de respostas e de saída. A tabela completa abaixo separa por tipo.
 
 <details>
 <summary>Tabela completa: tipo de tarefa por modelo</summary>
@@ -103,19 +103,20 @@ Cada célula é "passaram de primeira / tarefas".
 
 | tipo | Haiku | Sonnet | Opus | Fable |
 |---|---:|---:|---:|---:|
-| revisão | | 40 / 40 | 30 / 30 | |
-| edição lógica | | 35 / 48 | 6 / 13 | |
-| front | | 28 / 37 | 2 / 5 | |
-| leitura | 27 / 27 | 8 / 9 | | |
-| pesquisa web | 10 / 10 | 4 / 4 | 1 / 1 | |
-| coordenação | | | 10 / 10 | 3 / 3 |
-| teste | 2 / 3 | 7 / 7 | 0 / 1 | |
-| debug | | 0 / 3 | 4 / 4 | |
-| texto | | 5 / 7 | | |
-| outro | | 1 / 5 | 0 / 1 | |
-| dados e SQL | | 4 / 4 | | |
-| edição mecânica | 2 / 2 | | | |
-| busca | 1 / 1 | 1 / 1 | | |
+| edição lógica | | 138 / 193 | 9 / 18 | |
+| revisão | | 64 / 64 | 78 / 79 | 1 / 1 |
+| leitura | 54 / 54 | 34 / 35 | | |
+| front | 3 / 3 | 44 / 58 | 11 / 17 | |
+| pesquisa web | 20 / 21 | 49 / 52 | 1 / 1 | |
+| outro | | 15 / 26 | 4 / 5 | 9 / 16 |
+| coordenação | | | 23 / 33 | 10 / 10 |
+| teste | 2 / 3 | 30 / 35 | 0 / 1 | |
+| design | | 0 / 9 | 17 / 24 | |
+| debug | | 11 / 18 | 10 / 10 | |
+| texto | | 6 / 8 | 3 / 3 | |
+| busca | 5 / 6 | 3 / 3 | | |
+| dados e SQL | | 7 / 7 | | |
+| edição mecânica | 6 / 6 | | | |
 
 <!-- uso-real:tipo-modelo:fim -->
 
@@ -129,19 +130,19 @@ Cada célula é "passaram de primeira / tarefas".
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/custo-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/custo-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/custo-claro-estreito.svg">
-  <img alt="Parcela dos agentes e parcela do custo por modelo: Opus 53,4% dos agentes e 78,3% do custo; Fable 3,1% dos agentes e 16,8% do custo; Sonnet 35,5% dos agentes e 4,8% do custo; Haiku 8,0% dos agentes e 0,1% do custo" src="docs/img/custo-claro.svg" width="100%">
+  <img alt="Parcela dos agentes e parcela do custo por modelo: Opus 39,7% dos agentes e 75,4% do custo; Fable 3,0% dos agentes e 15,1% do custo; Sonnet 48,2% dos agentes e 9,4% do custo; Haiku 9,1% dos agentes e 0,1% do custo" src="docs/img/custo-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-custo:fim -->
 
 <!-- uso-real:custo-texto:inicio -->
 
-Medição do `custo.py` nas mesmas 9 sessões, inteiras: 586 agentes (os 9 chefes de sessão entram na conta) e 35.329 respostas.
+Medição do `custo.py` nas mesmas 12 sessões, inteiras: 1.115 agentes (os 12 chefes de sessão entram na conta) e 71.371 respostas.
 
-- **Haiku e Sonnet na conta:** os 255 agentes Haiku e Sonnet são 44% dos agentes e 4,9% do custo.
-- **Reler ou escrever:** 79% do custo é reler contexto a cada resposta (48% leitura de cache, 31% escrita de cache); o que os modelos escrevem é 21%.
-- **Por papel:** os 9 chefes de sessão ficam com 39%; agentes genéricos (`general-purpose`), 28%; executores `orq-executor`, 17%; revisores `orq-revisor`, 2,3%; mestres `orq-mestre`, 1,8%; leitores `orq-leitor`, 0,2%; agentes de fora do plugin, 13%.
-- **Simulação:** 20% menos respostas corta 20% do custo; encolher em 20 mil tokens o contexto inicial de cada agente corta 3,7%.
+- **Haiku e Sonnet na conta:** os 639 agentes Haiku e Sonnet são 57% dos agentes e 9,5% do custo.
+- **Reler ou escrever:** 79% do custo é reler contexto a cada resposta (43% leitura de cache, 36% escrita de cache); o que os modelos escrevem é 21%.
+- **Por papel:** os 12 chefes de sessão ficam com 33%; agentes genéricos (`general-purpose`), 15%; executores `orq-executor`, 20%; autores de tela `orq-designer`, 11%; revisores `orq-revisor`, 4,2%; mestres `orq-mestre`, 9,5%; engenheiros `orq-engenheiro`, 1,0%; leitores `orq-leitor`, 0,6%; agentes de workflow, 5,5%; agentes de fora do plugin, 0,7%.
+- **Simulação:** 20% menos respostas corta 20% do custo; encolher em 20 mil tokens o contexto inicial de cada agente corta 4,0%.
 
 <!-- uso-real:custo-texto:fim -->
 
@@ -190,7 +191,7 @@ Em 24/11/2026 o registro dizia que as telas iam bem (14 de 16 tarefas de tela de
 
 ### O que mais uma semana mostrou
 
-Em 30/11/2026 o registro tinha 862 tarefas. Das 412 novas, quase todas vieram de uma obra grande em modo god, com vários mestres ao mesmo tempo. A análise leu o registro e os transcripts dessa obra (os números do topo desta seção continuam sendo os do retrato de 23/11).
+Em 30/11/2026 o registro tinha 862 tarefas. Das 412 novas, quase todas vieram de uma obra grande em modo god, com vários mestres ao mesmo tempo. A análise leu o registro e os transcripts dessa obra. O retrato do topo desta seção é do mesmo dia e não conta as tarefas anuladas.
 
 | o que o uso mostrou | o que o plugin faz agora |
 |---|---|
@@ -252,7 +253,7 @@ Quando o trabalho se parte em 2 frentes que não se tocam e passa de umas 8 tare
 
 <!-- uso-real:modo-god-texto:inicio -->
 
-No uso real, 69 dos 586 agentes rodaram assim, no segundo andar (operário aberto por um mestre), e custaram 3,8% do total; os 9 mestres somaram 1,8%.
+No uso real, 312 dos 1.115 agentes rodaram assim, no segundo andar (operário aberto por um mestre), e custaram 15% do total; os 33 mestres somaram 9,5%.
 
 <!-- uso-real:modo-god-texto:fim -->
 

@@ -151,6 +151,31 @@ class Blocos(unittest.TestCase):
         self.assertEqual(rb.blocos(d, "en", {})["modo-god-texto"],
                          "The current snapshot has no god mode job yet.")
 
+    def test_papeis_novos_entram_na_frase_e_a_soma_fecha(self):
+        d = dados_exemplo()
+        c = d["custo"]
+        # tira 6 pontos do chefe e reparte entre os 3 papeis que o retrato de exemplo nao tem
+        c["por_papel"]["chefe"]["pct"] -= 6.0
+        c["por_papel"]["orq-designer"] = {"agentes": 3, "respostas": 30, "pct": 3.0}
+        c["por_papel"]["orq-engenheiro"] = {"agentes": 1, "respostas": 5, "pct": 1.0}
+        c["por_papel"]["workflow-subagent"] = {"agentes": 9, "respostas": 40, "pct": 2.0}
+        c["agentes"] = 1346
+        c["por_andar"]["2"]["agentes"] = 1034
+        pt = rb.blocos(d, "pt", {})
+        en = rb.blocos(d, "en", {})
+        self.assertIn("autores de tela `orq-designer`, 3,0%", pt["custo-texto"])
+        self.assertIn("engenheiros `orq-engenheiro`, 1,0%", pt["custo-texto"])
+        self.assertIn("agentes de workflow, 2,0%", pt["custo-texto"])
+        self.assertIn("`orq-designer` screen authors, 3.0%", en["custo-texto"])
+        self.assertIn("workflow agents, 2.0%", en["custo-texto"])
+        # todo papel com agente aparece na frase: a soma do que esta escrito fecha em 100
+        citados = [k for k in c["por_papel"] if c["por_papel"][k].get("agentes", 0) > 0]
+        frase = [l for l in pt["custo-texto"].split("\n") if l.startswith("- **Por papel:**")][0]
+        self.assertEqual(frase.count("%"), len(citados))
+        self.assertAlmostEqual(sum(c["por_papel"][k]["pct"] for k in citados), 100.0, delta=0.6)
+        self.assertIn("1.034 dos 1.346 agentes", pt["modo-god-texto"])
+        self.assertIn("1,034 of the 1,346 agents", en["modo-god-texto"])
+
 
 class Gerar(unittest.TestCase):
     def test_readme_em_dia(self):

@@ -56,7 +56,7 @@ TXT = {
         n_titulo="%d tarefas delegadas, %d%% aprovadas de primeira, %d voltaram para o chefe, %s%% do custo nos agentes Haiku e Sonnet",
         tipos_titulo="Resultado por tipo de tarefa", tipos_sub1="%d tarefas delegadas",
         tipos_sub2="o comprimento da barra é a quantidade de tarefas",
-        tipos_leg=("passou de primeira", "precisou de correção"), de="%d de %d", outros="outros %d tipos",
+        tipos_leg=("passou de primeira", "precisou de correção"), de="%d de %d", outros="outros %d tipos", outros1="outro tipo",
         tipos_item="%s %d de %d de primeira",
         custo_titulo="Quem trabalha e quem custa", custo_sub1="%s agentes e %s respostas em %d sessões inteiras",
         custo_sub2="custo em tokens ponderado pelo preço de cada modelo",
@@ -89,7 +89,7 @@ TXT = {
         n_titulo="%d tasks delegated, %d%% passed first try, %d went back to the lead, %s%% of the cost on Haiku and Sonnet agents",
         tipos_titulo="Result by task type", tipos_sub1="%d tasks delegated",
         tipos_sub2="bar length is the number of tasks",
-        tipos_leg=("passed first try", "needed correction"), de="%d of %d", outros="other %d types",
+        tipos_leg=("passed first try", "needed correction"), de="%d of %d", outros="other %d types", outros1="one other type",
         tipos_item="%s %d of %d first try",
         custo_titulo="Who works and who costs", custo_sub1="%s agents and %s replies in %d whole sessions",
         custo_sub2="token cost weighted by each model's price",
@@ -344,7 +344,7 @@ def tipos(t, d, L, idioma, estreito):
         else:
             resto = [resto[0] + item["tarefas"], resto[1] + item["de_primeira"], resto[2] + 1]
     if resto[0]:
-        linhas.append((L["outros"] % resto[2], resto[0], resto[1]))
+        linhas.append((L["outros"] % resto[2] if resto[2] != 1 else L["outros1"], resto[0], resto[1]))
     maior = max([n for _, n, _ in linhas] or [1])
     x0, larg, m = (118, 210, 8) if estreito else (150, 560, 0)
     passo, alt = 30, 16

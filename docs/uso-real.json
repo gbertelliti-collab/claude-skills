@@ -1,130 +1,139 @@
 {
   "periodo": {
     "de": "2026-11-15",
-    "ate": "2026-11-23",
-    "dias": 6
+    "ate": "2026-11-30",
+    "dias": 13
   },
-  "tarefas": 276,
-  "sessoes": 9,
-  "projetos": 12,
+  "tarefas": 819,
+  "sessoes": 12,
+  "projetos": 14,
   "resultado": {
-    "de_primeira": 231,
-    "corrigido": 41,
-    "falhou": 4
+    "de_primeira": 667,
+    "corrigido": 141,
+    "falhou": 10,
+    "escalado": 1
   },
   "rodadas_max": 3,
-  "experimentos": 5,
+  "experimentos": 12,
   "por_modelo": {
     "haiku": {
-      "tarefas": 43,
-      "de_primeira": 42,
-      "saida_mediana": 11119,
-      "contexto_mediano": 100565,
-      "respostas_mediana": 5
+      "tarefas": 93,
+      "de_primeira": 90,
+      "saida_mediana": 12258,
+      "contexto_mediano": 101025,
+      "respostas_mediana": 6
     },
     "sonnet": {
-      "tarefas": 165,
-      "de_primeira": 133,
-      "saida_mediana": 14876,
-      "contexto_mediano": 102335,
-      "respostas_mediana": 13
+      "tarefas": 508,
+      "de_primeira": 401,
+      "saida_mediana": 17426,
+      "contexto_mediano": 116234,
+      "respostas_mediana": 17
     },
     "opus": {
-      "tarefas": 65,
-      "de_primeira": 53,
-      "saida_mediana": 81928,
-      "contexto_mediano": 268221,
-      "respostas_mediana": 54
+      "tarefas": 191,
+      "de_primeira": 156,
+      "saida_mediana": 104639,
+      "contexto_mediano": 347967,
+      "respostas_mediana": 68
     },
     "fable": {
-      "tarefas": 3,
-      "de_primeira": 3,
-      "saida_mediana": 77859,
-      "contexto_mediano": 270254,
-      "respostas_mediana": 43
+      "tarefas": 27,
+      "de_primeira": 20,
+      "saida_mediana": 84961,
+      "contexto_mediano": 232220,
+      "respostas_mediana": 29
     }
   },
   "por_tipo": [
     {
-      "tipo": "revisao",
-      "tarefas": 70,
-      "de_primeira": 70,
-      "por_modelo": {
-        "sonnet": [
-          40,
-          40
-        ],
-        "opus": [
-          30,
-          30
-        ]
-      },
-      "falhou": 0,
-      "corrigido": 0
-    },
-    {
       "tipo": "edicao-logica",
-      "tarefas": 61,
-      "de_primeira": 41,
+      "tarefas": 211,
+      "de_primeira": 147,
       "por_modelo": {
         "sonnet": [
-          35,
-          48
+          138,
+          193
         ],
         "opus": [
-          6,
-          13
-        ]
-      },
-      "falhou": 0,
-      "corrigido": 20
-    },
-    {
-      "tipo": "front",
-      "tarefas": 42,
-      "de_primeira": 30,
-      "por_modelo": {
-        "sonnet": [
-          28,
-          37
-        ],
-        "opus": [
-          2,
-          5
+          9,
+          18
         ]
       },
       "falhou": 1,
-      "corrigido": 11
+      "corrigido": 63
+    },
+    {
+      "tipo": "revisao",
+      "tarefas": 144,
+      "de_primeira": 143,
+      "por_modelo": {
+        "sonnet": [
+          64,
+          64
+        ],
+        "opus": [
+          78,
+          79
+        ],
+        "fable": [
+          1,
+          1
+        ]
+      },
+      "falhou": 0,
+      "corrigido": 1
     },
     {
       "tipo": "leitura",
-      "tarefas": 36,
-      "de_primeira": 35,
+      "tarefas": 89,
+      "de_primeira": 88,
       "por_modelo": {
         "haiku": [
-          27,
-          27
+          54,
+          54
         ],
         "sonnet": [
-          8,
-          9
+          34,
+          35
         ]
       },
       "falhou": 1,
       "corrigido": 0
     },
     {
-      "tipo": "pesquisa-web",
-      "tarefas": 15,
-      "de_primeira": 15,
+      "tipo": "front",
+      "tarefas": 78,
+      "de_primeira": 58,
       "por_modelo": {
         "haiku": [
-          10,
-          10
+          3,
+          3
         ],
         "sonnet": [
-          4,
-          4
+          44,
+          58
+        ],
+        "opus": [
+          11,
+          17
+        ]
+      },
+      "falhou": 1,
+      "corrigido": 19
+    },
+    {
+      "tipo": "pesquisa-web",
+      "tarefas": 74,
+      "de_primeira": 70,
+      "por_modelo": {
+        "haiku": [
+          20,
+          21
+        ],
+        "sonnet": [
+          49,
+          52
         ],
         "opus": [
           1,
@@ -132,101 +141,143 @@
         ]
       },
       "falhou": 0,
-      "corrigido": 0
+      "corrigido": 4
+    },
+    {
+      "tipo": "outro",
+      "tarefas": 47,
+      "de_primeira": 28,
+      "por_modelo": {
+        "sonnet": [
+          15,
+          26
+        ],
+        "opus": [
+          4,
+          5
+        ],
+        "fable": [
+          9,
+          16
+        ]
+      },
+      "falhou": 2,
+      "corrigido": 17
     },
     {
       "tipo": "coordenacao",
-      "tarefas": 13,
-      "de_primeira": 13,
+      "tarefas": 43,
+      "de_primeira": 33,
       "por_modelo": {
         "opus": [
-          10,
-          10
+          23,
+          33
         ],
         "fable": [
-          3,
-          3
+          10,
+          10
         ]
       },
       "falhou": 0,
-      "corrigido": 0
+      "corrigido": 10
     },
     {
       "tipo": "teste",
-      "tarefas": 11,
-      "de_primeira": 9,
+      "tarefas": 39,
+      "de_primeira": 32,
       "por_modelo": {
         "haiku": [
           2,
           3
         ],
         "sonnet": [
-          7,
-          7
+          30,
+          35
         ],
         "opus": [
           0,
           1
         ]
       },
-      "falhou": 0,
-      "corrigido": 2
+      "falhou": 2,
+      "corrigido": 5
     },
     {
-      "tipo": "debug",
-      "tarefas": 7,
-      "de_primeira": 4,
+      "tipo": "design",
+      "tarefas": 33,
+      "de_primeira": 17,
       "por_modelo": {
         "sonnet": [
           0,
-          3
+          9
         ],
         "opus": [
-          4,
-          4
+          17,
+          24
         ]
       },
-      "falhou": 0,
-      "corrigido": 3
+      "falhou": 1,
+      "corrigido": 15
+    },
+    {
+      "tipo": "debug",
+      "tarefas": 28,
+      "de_primeira": 21,
+      "por_modelo": {
+        "sonnet": [
+          11,
+          18
+        ],
+        "opus": [
+          10,
+          10
+        ]
+      },
+      "falhou": 1,
+      "corrigido": 6
     },
     {
       "tipo": "texto",
-      "tarefas": 7,
-      "de_primeira": 5,
+      "tarefas": 11,
+      "de_primeira": 9,
       "por_modelo": {
         "sonnet": [
-          5,
-          7
+          6,
+          8
+        ],
+        "opus": [
+          3,
+          3
         ]
       },
       "falhou": 1,
       "corrigido": 1
     },
     {
-      "tipo": "outro",
-      "tarefas": 6,
-      "de_primeira": 1,
+      "tipo": "busca",
+      "tarefas": 9,
+      "de_primeira": 8,
       "por_modelo": {
-        "sonnet": [
-          1,
-          5
+        "haiku": [
+          5,
+          6
         ],
-        "opus": [
-          0,
-          1
+        "sonnet": [
+          3,
+          3
         ]
       },
-      "falhou": 1,
-      "corrigido": 4
+      "falhou": 0,
+      "corrigido": 1
     },
     {
       "tipo": "dados-sql",
-      "tarefas": 4,
-      "de_primeira": 4,
+      "tarefas": 7,
+      "de_primeira": 7,
       "por_modelo": {
         "sonnet": [
-          4,
-          4
+          7,
+          7
         ]
       },
       "falhou": 0,
@@ -234,29 +285,12 @@
     },
     {
       "tipo": "edicao-mecanica",
-      "tarefas": 2,
-      "de_primeira": 2,
+      "tarefas": 6,
+      "de_primeira": 6,
       "por_modelo": {
         "haiku": [
-          2,
-          2
-        ]
-      },
-      "falhou": 0,
-      "corrigido": 0
-    },
-    {
-      "tipo": "busca",
-      "tarefas": 2,
-      "de_primeira": 2,
-      "por_modelo": {
-        "haiku": [
-          1,
-          1
-        ],
-        "sonnet": [
-          1,
-          1
+          6,
+          6
         ]
       },
       "falhou": 0,
@@ -264,86 +298,101 @@
     }
   ],
   "custo": {
-    "sessoes": 9,
-    "agentes": 586,
-    "respostas": 35329,
+    "sessoes": 12,
+    "agentes": 1115,
+    "respostas": 71371,
     "por_modelo": {
       "fable": {
-        "agentes": 18,
-        "respostas": 2421,
-        "pct": 16.82
+        "agentes": 33,
+        "respostas": 5420,
+        "pct": 15.1
       },
       "opus": {
-        "agentes": 313,
-        "respostas": 27696,
-        "pct": 78.28
+        "agentes": 443,
+        "respostas": 49333,
+        "pct": 75.42
       },
       "sonnet": {
-        "agentes": 208,
-        "respostas": 4887,
-        "pct": 4.81
+        "agentes": 537,
+        "respostas": 15912,
+        "pct": 9.39
       },
       "haiku": {
-        "agentes": 47,
-        "respostas": 325,
+        "agentes": 102,
+        "respostas": 706,
         "pct": 0.09
       }
     },
     "por_componente": {
       "entrada": 0.01,
-      "leitura_cache": 48.37,
-      "escrita_cache": 30.98,
-      "saida": 20.64
+      "leitura_cache": 42.78,
+      "escrita_cache": 36.12,
+      "saida": 21.09
     },
     "por_papel": {
       "chefe": {
-        "agentes": 9,
-        "respostas": 9407,
-        "pct": 38.79
+        "agentes": 12,
+        "respostas": 16634,
+        "pct": 32.77
       },
       "orq-leitor": {
-        "agentes": 43,
-        "respostas": 324,
-        "pct": 0.15
+        "agentes": 124,
+        "respostas": 1328,
+        "pct": 0.55
       },
       "orq-executor": {
-        "agentes": 165,
-        "respostas": 8568,
-        "pct": 16.67
+        "agentes": 459,
+        "respostas": 21663,
+        "pct": 20.16
+      },
+      "orq-designer": {
+        "agentes": 36,
+        "respostas": 7500,
+        "pct": 10.71
       },
       "orq-revisor": {
-        "agentes": 64,
-        "respostas": 1397,
-        "pct": 2.32
+        "agentes": 139,
+        "respostas": 3903,
+        "pct": 4.22
       },
       "orq-mestre": {
+        "agentes": 33,
+        "respostas": 4740,
+        "pct": 9.54
+      },
+      "orq-engenheiro": {
         "agentes": 9,
-        "respostas": 446,
-        "pct": 1.83
+        "respostas": 351,
+        "pct": 1.02
+      },
+      "workflow-subagent": {
+        "agentes": 154,
+        "respostas": 4845,
+        "pct": 5.48
       },
       "general-purpose": {
-        "agentes": 126,
-        "respostas": 9594,
-        "pct": 27.74
+        "agentes": 129,
+        "respostas": 9780,
+        "pct": 14.88
       },
       "outros": {
-        "agentes": 170,
-        "respostas": 5593,
-        "pct": 12.51
+        "agentes": 20,
+        "respostas": 627,
+        "pct": 0.66
       }
     },
     "por_andar": {
       "0": {
-        "agentes": 9,
-        "pct": 38.79
+        "agentes": 12,
+        "pct": 32.77
       },
       "1": {
-        "agentes": 508,
-        "pct": 57.44
+        "agentes": 791,
+        "pct": 52.62
       },
       "2": {
-        "agentes": 69,
-        "pct": 3.77
+        "agentes": 312,
+        "pct": 14.61
       },
       "3+": {
         "agentes": 0,
@@ -352,7 +401,7 @@
     },
     "simulacao": {
       "respostas_menos_20": 20.0,
-      "contexto_inicial_menos_20k": 3.7
+      "contexto_inicial_menos_20k": 4.0
     }
   }
 }

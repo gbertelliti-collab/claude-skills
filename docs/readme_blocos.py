@@ -233,12 +233,18 @@ def _custo_texto(d, idioma):
             partes.append("agentes genéricos (`general-purpose`), %s%%" % p("general-purpose"))
         if tem("orq-executor"):
             partes.append("executores `orq-executor`, %s%%" % p("orq-executor"))
+        if tem("orq-designer"):
+            partes.append("autores de tela `orq-designer`, %s%%" % p("orq-designer"))
         if tem("orq-revisor"):
             partes.append("revisores `orq-revisor`, %s%%" % p("orq-revisor"))
         if tem("orq-mestre"):
             partes.append("mestres `orq-mestre`, %s%%" % p("orq-mestre"))
+        if tem("orq-engenheiro"):
+            partes.append("engenheiros `orq-engenheiro`, %s%%" % p("orq-engenheiro"))
         if tem("orq-leitor"):
             partes.append("leitores `orq-leitor`, %s%%" % p("orq-leitor"))
+        if tem("workflow-subagent"):
+            partes.append("agentes de workflow, %s%%" % p("workflow-subagent"))
         if tem("outros"):
             partes.append("agentes de fora do plugin, %s%%" % p("outros"))
         conta = " (os %d chefes de sessão entram na conta)" % chefes if chefes else ""
@@ -264,12 +270,18 @@ def _custo_texto(d, idioma):
             partes.append("generic agents (`general-purpose`), %s%%" % p("general-purpose"))
         if tem("orq-executor"):
             partes.append("`orq-executor` executors, %s%%" % p("orq-executor"))
+        if tem("orq-designer"):
+            partes.append("`orq-designer` screen authors, %s%%" % p("orq-designer"))
         if tem("orq-revisor"):
             partes.append("`orq-revisor` reviewers, %s%%" % p("orq-revisor"))
         if tem("orq-mestre"):
             partes.append("`orq-mestre` foremen, %s%%" % p("orq-mestre"))
+        if tem("orq-engenheiro"):
+            partes.append("`orq-engenheiro` engineers, %s%%" % p("orq-engenheiro"))
         if tem("orq-leitor"):
             partes.append("`orq-leitor` readers, %s%%" % p("orq-leitor"))
+        if tem("workflow-subagent"):
+            partes.append("workflow agents, %s%%" % p("workflow-subagent"))
         if tem("outros"):
             partes.append("agents from outside the plugin, %s%%" % p("outros"))
         conta = " (the %d session leads are counted)" % chefes if chefes else ""
@@ -299,13 +311,15 @@ def _modo_god(d, idioma):
                 else "The current snapshot has no god mode job yet.")
     m = c.get("por_papel", {}).get("orq-mestre")
     if pt:
-        s = ("No uso real, %d dos %d agentes rodaram assim, no segundo andar (operário aberto por um mestre), "
-             "e custaram %s%% do total") % (a2["agentes"], c["agentes"], pct(a2["pct"], idioma))
+        s = ("No uso real, %s dos %s agentes rodaram assim, no segundo andar (operário aberto por um mestre), "
+             "e custaram %s%% do total") % (milhar(a2["agentes"], idioma), milhar(c["agentes"], idioma),
+                                            pct(a2["pct"], idioma))
         if m and m["agentes"]:
             s += "; os %d mestres somaram %s%%" % (m["agentes"], pct(m["pct"], idioma))
     else:
-        s = ("In real use, %d of the %d agents ran this way, on the second floor (a worker opened by a foreman), "
-             "and cost %s%% of the total") % (a2["agentes"], c["agentes"], pct(a2["pct"], idioma))
+        s = ("In real use, %s of the %s agents ran this way, on the second floor (a worker opened by a foreman), "
+             "and cost %s%% of the total") % (milhar(a2["agentes"], idioma), milhar(c["agentes"], idioma),
+                                             pct(a2["pct"], idioma))
         if m and m["agentes"]:
             s += "; the %d foremen added up to %s%%" % (m["agentes"], pct(m["pct"], idioma))
     return s + "."

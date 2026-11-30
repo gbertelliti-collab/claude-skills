@@ -41,7 +41,7 @@ Then just ask for work with 2 or more parts ("usa os operários" (use the worker
 
 <!-- uso-real:periodo:inicio -->
 
-Everything below comes from the engine's own log and from Claude Code transcripts, in real work between Nov 15 and 23, 2026. None of it is an estimate: these are counts. The aggregate snapshot is in [`docs/uso-real.json`](docs/uso-real.json) and the charts are generated from it by [`docs/graficos.py`](docs/graficos.py).
+Everything below comes from the engine's own log and from Claude Code transcripts, in real work between Nov 15 and 30, 2026. None of it is an estimate: these are counts. The aggregate snapshot is in [`docs/uso-real.json`](docs/uso-real.json) and the charts are generated from it by [`docs/graficos.py`](docs/graficos.py).
 
 <!-- uso-real:periodo:fim -->
 
@@ -51,7 +51,7 @@ Everything below comes from the engine's own log and from Claude Code transcript
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/en/numeros-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/en/numeros-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/en/numeros-claro-estreito.svg">
-  <img alt="276 tasks delegated, 84% passed first try, 4 went back to the lead, 4.9% of the cost on Haiku and Sonnet agents" src="docs/img/en/numeros-claro.svg" width="100%">
+  <img alt="819 tasks delegated, 81% passed first try, 10 went back to the lead, 9.5% of the cost on Haiku and Sonnet agents" src="docs/img/en/numeros-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-numeros:fim -->
@@ -64,16 +64,16 @@ Everything below comes from the engine's own log and from Claude Code transcript
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/en/tipos-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/en/tipos-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/en/tipos-claro-estreito.svg">
-  <img alt="Result by task type: review 70 of 70 first try; logic edit 41 of 61 first try; front end 30 of 42 first try; reading 35 of 36 first try; web research 15 of 15 first try; coordination 13 of 13 first try; tests 9 of 11 first try; debug 4 of 7 first try; writing 5 of 7 first try; data and SQL 4 of 4 first try; other 3 types 5 of 10 first try" src="docs/img/en/tipos-claro.svg" width="100%">
+  <img alt="Result by task type: logic edit 147 of 211 first try; review 143 of 144 first try; reading 88 of 89 first try; front end 58 of 78 first try; web research 70 of 74 first try; coordination 33 of 43 first try; tests 32 of 39 first try; design 17 of 33 first try; debug 21 of 28 first try; writing 9 of 11 first try; search 8 of 9 first try; data and SQL 7 of 7 first try; mechanical edit 6 of 6 first try; one other type 28 of 47 first try" src="docs/img/en/tipos-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-tipos:fim -->
 
 <!-- uso-real:tipos-texto:inicio -->
 
-- **Reading, research and review:** 122 of 123 tasks passed on the first check; Haiku got 38 of them and passed 38 first time.
-- **Writing code (logic edits and front end):** 71 of 103 passed on the first check; of the other 32, the worker itself fixed 31 and the lead finished 1.
-- **Overall:** of the 45 that did not pass first time, the worker itself fixed 41 within 3 correction rounds and the lead finished 4.
+- **Reading, research and review:** 309 of 316 tasks passed on the first check; Haiku got 81 of them and passed 79 first time.
+- **Writing code (logic edits and front end):** 205 of 289 passed on the first check; of the other 84, the worker itself fixed 82 and the lead finished 2.
+- **Overall:** of the 152 that did not pass first time, the worker itself fixed 142 within 3 correction rounds and the lead finished 10.
 
 <!-- uso-real:tipos-texto:fim -->
 
@@ -83,14 +83,14 @@ Reading, researching and reviewing are what is most worth delegating. Writing co
 
 | model | tasks | first try | replies per task | output per task | peak context |
 |---|---:|---:|---:|---:|---:|
-| Haiku | 43 | 42 (98%) | 5 | 11k tokens | 101k |
-| Sonnet | 165 | 133 (81%) | 13 | 15k tokens | 102k |
-| Opus | 65 | 53 (82%) | 54 | 82k tokens | 268k |
-| Fable | 3 | 3 (100%) | 43 | 78k tokens | 270k |
+| Haiku | 93 | 90 (97%) | 6 | 12k tokens | 101k |
+| Sonnet | 508 | 401 (79%) | 17 | 17k tokens | 116k |
+| Opus | 191 | 156 (82%) | 68 | 105k tokens | 348k |
+| Fable | 27 | 20 (74%) | 29 | 85k tokens | 232k |
 
 <!-- uso-real:modelos:fim -->
 
-The last three columns are medians. The overall rate misleads when models did different work: more than half of the Opus tasks were review and coordination, which almost always count as "first check". Writing code (logic edits and front end) it passed fewer than half on the first check, against three out of four for Sonnet, on much larger tasks, as the replies and output columns show. The full table below splits it by type.
+The last three columns are medians. The overall rate misleads when models did different work: more than half of the Opus tasks were review and coordination, and review almost always counts as "first check". Writing code (logic edits and front end) it passed the first check less often than Sonnet, on much larger tasks, as the replies and output columns show. The full table below splits it by type.
 
 <details>
 <summary>Full table: task type by model</summary>
@@ -103,19 +103,20 @@ Each cell is "passed on the first check / tasks".
 
 | type | Haiku | Sonnet | Opus | Fable |
 |---|---:|---:|---:|---:|
-| review | | 40 / 40 | 30 / 30 | |
-| logic edit | | 35 / 48 | 6 / 13 | |
-| front end | | 28 / 37 | 2 / 5 | |
-| reading | 27 / 27 | 8 / 9 | | |
-| web research | 10 / 10 | 4 / 4 | 1 / 1 | |
-| coordination | | | 10 / 10 | 3 / 3 |
-| tests | 2 / 3 | 7 / 7 | 0 / 1 | |
-| debug | | 0 / 3 | 4 / 4 | |
-| writing | | 5 / 7 | | |
-| other | | 1 / 5 | 0 / 1 | |
-| data and SQL | | 4 / 4 | | |
-| mechanical edit | 2 / 2 | | | |
-| search | 1 / 1 | 1 / 1 | | |
+| logic edit | | 138 / 193 | 9 / 18 | |
+| review | | 64 / 64 | 78 / 79 | 1 / 1 |
+| reading | 54 / 54 | 34 / 35 | | |
+| front end | 3 / 3 | 44 / 58 | 11 / 17 | |
+| web research | 20 / 21 | 49 / 52 | 1 / 1 | |
+| other | | 15 / 26 | 4 / 5 | 9 / 16 |
+| coordination | | | 23 / 33 | 10 / 10 |
+| tests | 2 / 3 | 30 / 35 | 0 / 1 | |
+| design | | 0 / 9 | 17 / 24 | |
+| debug | | 11 / 18 | 10 / 10 | |
+| writing | | 6 / 8 | 3 / 3 | |
+| search | 5 / 6 | 3 / 3 | | |
+| data and SQL | | 7 / 7 | | |
+| mechanical edit | 6 / 6 | | | |
 
 <!-- uso-real:tipo-modelo:fim -->
 
@@ -129,19 +130,19 @@ Each cell is "passed on the first check / tasks".
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/en/custo-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/en/custo-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/en/custo-claro-estreito.svg">
-  <img alt="Share of agents and share of cost by model: Opus 53.4% of agents and 78.3% of cost; Fable 3.1% of agents and 16.8% of cost; Sonnet 35.5% of agents and 4.8% of cost; Haiku 8.0% of agents and 0.1% of cost" src="docs/img/en/custo-claro.svg" width="100%">
+  <img alt="Share of agents and share of cost by model: Opus 39.7% of agents and 75.4% of cost; Fable 3.0% of agents and 15.1% of cost; Sonnet 48.2% of agents and 9.4% of cost; Haiku 9.1% of agents and 0.1% of cost" src="docs/img/en/custo-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-custo:fim -->
 
 <!-- uso-real:custo-texto:inicio -->
 
-Measured by `custo.py` over the same 9 sessions, whole: 586 agents (the 9 session leads are counted) and 35,329 replies.
+Measured by `custo.py` over the same 12 sessions, whole: 1,115 agents (the 12 session leads are counted) and 71,371 replies.
 
-- **Haiku and Sonnet on the bill:** the 255 Haiku and Sonnet agents are 44% of the agents and 4.9% of the cost.
-- **Rereading vs. writing:** 79% of the cost is rereading context on every reply (48% cache reads, 31% cache writes); what the models write is 21%.
-- **By role:** session leads take 39%; generic agents (`general-purpose`), 28%; `orq-executor` executors, 17%; `orq-revisor` reviewers, 2.3%; `orq-mestre` foremen, 1.8%; `orq-leitor` readers, 0.2%; agents from outside the plugin, 13%.
-- **Simulation:** 20% fewer replies cuts 20% of the cost; shrinking each agent's starting context by 20k tokens cuts 3.7%.
+- **Haiku and Sonnet on the bill:** the 639 Haiku and Sonnet agents are 57% of the agents and 9.5% of the cost.
+- **Rereading vs. writing:** 79% of the cost is rereading context on every reply (43% cache reads, 36% cache writes); what the models write is 21%.
+- **By role:** session leads take 33%; generic agents (`general-purpose`), 15%; `orq-executor` executors, 20%; `orq-designer` screen authors, 11%; `orq-revisor` reviewers, 4.2%; `orq-mestre` foremen, 9.5%; `orq-engenheiro` engineers, 1.0%; `orq-leitor` readers, 0.6%; workflow agents, 5.5%; agents from outside the plugin, 0.7%.
+- **Simulation:** 20% fewer replies cuts 20% of the cost; shrinking each agent's starting context by 20k tokens cuts 4.0%.
 
 <!-- uso-real:custo-texto:fim -->
 
@@ -190,7 +191,7 @@ On 2026-11-24 the log said screens were going well (14 of 16 screen tasks passed
 
 ### What one more week showed
 
-On 2026-11-30 the log had 862 tasks. Of the 412 new ones, almost all came from one large god-mode job with several foremen at once. The analysis read the log and that job's transcripts (the numbers at the top of this section are still the 2026-11-23 snapshot).
+On 2026-11-30 the log had 862 tasks. Of the 412 new ones, almost all came from one large god-mode job with several foremen at once. The analysis read the log and that job's transcripts. The snapshot at the top of this section is from the same day and leaves out voided tasks.
 
 | what use showed | what the plugin does now |
 |---|---|
@@ -252,7 +253,7 @@ When the job splits into 2 workstreams that do not touch and goes past about 8 t
 
 <!-- uso-real:modo-god-texto:inicio -->
 
-In real use, 69 of the 586 agents ran this way, on the second floor (a worker opened by a foreman), and cost 3.8% of the total; the 9 foremen added up to 1.8%.
+In real use, 312 of the 1,115 agents ran this way, on the second floor (a worker opened by a foreman), and cost 15% of the total; the 33 foremen added up to 9.5%.
 
 <!-- uso-real:modo-god-texto:fim -->
 

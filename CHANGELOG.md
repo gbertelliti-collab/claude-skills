@@ -20,6 +20,7 @@ Mais uma semana de uso: o registro foi a 862 tarefas, 412 novas, quase todas de 
 
 - O aviso "modelo maior em execução" passou de uma vez por sessão para uma vez por dia, e traz o acerto e a saída de cada modelo no seu registro quando há pelo menos 3 tarefas de cada.
 - O `retomar` (e o hook de início de sessão) diz quantos agentes estão vivos quando há algum.
+- **Números e gráficos do README regerados com o retrato de 30/11:** 819 tarefas em 12 sessões e 14 projetos, 81% aprovadas de primeira. A frase "Por papel" passou a citar autores de tela, engenheiros e agentes de workflow (antes a soma escrita não fechava em 100%), e o gráfico por tipo escreve "outro tipo" quando sobra um só.
 
 ## 2026-11-24: design tem tipo, autor e prova próprios
 

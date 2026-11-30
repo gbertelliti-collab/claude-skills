@@ -52,6 +52,17 @@ class Imagens(unittest.TestCase):
         d["custo"]["por_modelo"] = {"sonnet": d["custo"]["por_modelo"]["sonnet"]}
         self.assertEqual(len(graficos.gerar_imagens(d)), 48)
 
+    def test_um_tipo_so_no_resto_sai_no_singular(self):
+        d = dados()
+        d["por_tipo"] = [t for t in d["por_tipo"] if t["tarefas"] >= graficos.MIN_LINHA and t["tipo"] != "outro"]
+        d["por_tipo"].append({"tipo": "outro", "tarefas": 5, "de_primeira": 3, "por_modelo": {},
+                              "falhou": 0, "corrigido": 2})
+        imagens = graficos.gerar_imagens(d)
+        self.assertIn("outro tipo", imagens["docs/img/tipos-claro.svg"])
+        self.assertNotIn("outros 1 tipos", imagens["docs/img/tipos-claro.svg"])
+        self.assertIn("one other type", imagens["docs/img/en/tipos-claro.svg"])
+        self.assertNotIn("other 1 types", imagens["docs/img/en/tipos-claro.svg"])
+
     def test_registro_so_com_tarefa_de_primeira_nao_quebra(self):
         # quem acabou de instalar: nenhuma corrigida, nenhuma falha, nenhum tipo
         d = dados()

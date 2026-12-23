@@ -18,11 +18,18 @@ Nomes dos papeis ao despachar (como plugin, o `subagent_type` leva o prefixo `or
 - So frentes que andam em PARALELO. Trabalho em que a frente B depende do resultado da A e sequencial: fica com 1 chefe (em estudo com 260 configuracoes, tarefa paralelizavel ganhou e tarefa sequencial PIOROU com mais agentes; fontes em `fundamentos.md`).
 - A regra do usuario ou do projeto vence. Exemplo: um projeto que proibe agente abrir agente, ou manda todos os operarios em Opus; la o modo god so com ordem expressa do usuario.
 
-## O que custa e por que o engenheiro fica fora
+## O que custa
 
-O que custa e reler o contexto a cada resposta, e o contexto de um chefe de sessao longa e muito maior que o de um mestre. Cada passo de coordenacao que sai do chefe e vai pro mestre e uma releitura muito menor. O Fable custa o dobro do Opus em entrada, escrita de cache e saida: por isso so nas 3 visitas, com poucas respostas em cada uma. Mestre e SEMPRE Opus.
+O que custa e reler o contexto a cada resposta. O Fable custa o dobro do Opus: por isso so nas 3 visitas, com poucas respostas em cada uma. Mestre e SEMPRE Opus, em `effort: "high"`.
 
-O engenheiro e o andar mais caro por resposta: por isso so faz as 3 visitas. Duas regras:
+O cache de um subagente dura 5 minutos. Quem fica parado mais que isso (mestre esperando operario, engenheiro entre visitas) volta pagando o contexto INTEIRO de novo: em uso real medido, isso foi 20% do custo dos agentes, metade dele nos mestres. Dai quatro regras:
+
+- ONDA: o mestre escreve antes todos os briefs que podem andar juntos e despacha todos na mesma mensagem com `run_in_background: false`. Eles rodam em paralelo e ele acorda uma vez, nao uma vez por entrega.
+- VISITA NOVA, ENGENHEIRO NOVO: a memoria da obra e a planta, nao a conversa dele. Nada de retomar por SendMessage o engenheiro da visita anterior.
+- MESTRE PARADO: precisa voltar a um mestre que parou ha mais de 5 minutos com mais de 200 mil tokens de contexto? Abra um mestre novo com a planta e o arquivo de estado dele. Pergunta curta de 1 resposta pode ir por SendMessage.
+- Os dois papeis se compactam sozinhos em 300 mil tokens: o que nao esta na planta ou no arquivo de estado se perde ali.
+
+E duas da obra:
 
 - Obra em modo god comeca em SESSAO NOVA (contexto pequeno). Se a sessao ja esta grande, compacte antes ou diga ao usuario que vale abrir outra.
 - A planta sai FECHADA. Adendo no meio da obra e caro (o mestre que recebe adendos faz muito mais respostas e enche o contexto, comparado com o que recebe a planta fechada) e gera contradicao com o que ja foi escrito. Duvida sua antes de despachar: resolva antes.
@@ -32,7 +39,7 @@ O engenheiro e o andar mais caro por resposta: por isso so faz as 3 visitas. Dua
 | a sessao esta em | voce e | os outros |
 |---|---|---|
 | Fable | o ENGENHEIRO | 2 mestres = 2 agentes `orq-mestre` (Opus) |
-| Opus ou outro | o MESTRE 1, que e o MESTRE DA ENTREGA: fica com a frente que CONSOME o contrato (em geral a tela), roda o aceite global e fala com o usuario | mestre 2 = 1 agente `orq-mestre` (Opus); engenheiro = agente `orq-engenheiro` com `model: "fable"` e `description: "[fable:coordenacao] engenheiro: analise"` (depois `consulta`, `vistoria`), retomado por SendMessage pra guardar a memoria da planta |
+| Opus ou outro | o MESTRE 1, que e o MESTRE DA ENTREGA: fica com a frente que CONSOME o contrato (em geral a tela), roda o aceite global e fala com o usuario | mestre 2 = 1 agente `orq-mestre` (Opus); engenheiro = um agente `orq-engenheiro` NOVO por visita, com `model: "fable"`, `effort: "high"` e `description: "[fable:coordenacao] engenheiro: analise"` (depois `consulta 1`, `vistoria`), que comeca lendo a planta |
 
 Nos dois casos o Fable so gasta nas 3 visitas. No registro, mestre e engenheiro sao tipo `coordenacao`.
 
@@ -48,7 +55,7 @@ Um arquivo (scratchpad da sessao, ou `docs/` do projeto se for pra ficar). E o u
 
 Molde: `exemplos/planta-modo-god.md` nesta pasta.
 
-Entregue a planta: 2 agentes `orq-mestre` na MESMA mensagem, em background, `model: "opus"`, `description: "[opus:coordenacao] mestre A: <frente>"`, prompt curto (qual frente, caminho da planta, o que nao coube nela). Diga ao usuario em 1 linha quem esta em que frente. E saia da obra.
+Entregue a planta: 2 agentes `orq-mestre` na MESMA mensagem, em background, `model: "opus"`, `effort: "high"`, `description: "[opus:coordenacao] mestre A: <frente>"`, prompt curto (qual frente, caminho da planta, o que nao coube nela). Diga ao usuario em 1 linha quem esta em que frente. E saia da obra.
 
 ## Entre as visitas: o engenheiro fica fora
 
@@ -57,7 +64,7 @@ Entregue a planta: 2 agentes `orq-mestre` na MESMA mensagem, em background, `mod
 
 ## Visita 2: a consulta (so quando um mestre chama)
 
-O mestre devolve `FALTA_DECISAO` quando a duvida mexe no contrato, na outra frente, em dinheiro/acesso ou em algo sem volta. Ele junta as duvidas numa chamada so, com as opcoes e o custo de cada uma. O engenheiro:
+O mestre devolve `FALTA_DECISAO` quando a duvida mexe no contrato, na outra frente, em dinheiro/acesso ou em algo sem volta. Ele junta as duvidas numa chamada so, com as opcoes e o custo de cada uma. Uma consulta por vez: duas ao mesmo tempo escreveriam na mesma planta. O engenheiro:
 
 1. decide (olhando so o que a pergunta exige);
 2. escreve a decisao na planta;
@@ -90,7 +97,7 @@ Medido no uso real: numa obra de site em modo god, a previa aprovada pelo dono v
 - 2 mestres. Por mestre: 3 operarios ao mesmo tempo e 8 despachos (a planta pode mudar).
 - 3 andares e acabou: os papeis `orq-leitor`, `orq-executor`, `orq-designer`, `orq-revisor` e `orq-engenheiro` nao tem a ferramenta de abrir agente, e o mestre e proibido de chamar agente generico.
 - Mestre que bate no teto para e relata; nao estoura.
-- O limite do Claude Code e da SESSAO inteira: 20 agentes ao mesmo tempo (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` muda), somando mestres, operarios, designers e agentes de workflow de todas as frentes. Obra com mais de 2 mestres: a planta escreve a cota de cada um, (20 - mestres - 2 de folga) / mestres, arredondada pra baixo. Despacho recusado com `Concurrent subagent limit reached` nao se re-tenta: o mestre espera uma entrega dele voltar. `operarios.py vivos` conta os que estao rodando. Medido: num dia de obra com varios mestres foram 91 recusas, e mais de 20 tarefas tiveram de ser anuladas.
+- O teto acima e de trabalho (memoria da maquina, um emulador, um banco), nao do programa: o Claude Code so recusa acima de 64 subagentes ao mesmo tempo na sessao (20 em versoes antigas; `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` muda). Despacho recusado com `Concurrent subagent limit reached` nao se re-tenta: espere uma entrega voltar. `operarios.py vivos` conta os que estao rodando.
 
 ## Onde o modo god quebra
 
@@ -99,6 +106,8 @@ Medido no uso real: numa obra de site em modo god, a previa aprovada pelo dono v
 | engenheiro virando chefe de obra (lendo entrega, pedindo status, conferindo tarefa) | so as 3 visitas; o resto e do mestre |
 | engenheiro mandando adendo a planta com a obra andando | planta fechada antes do despacho; mudanca de verdade = consulta registrada na planta, uma vez |
 | obra tocada numa sessao velha e enorme | sessao nova ou compactada: cada resposta do engenheiro rele a sessao inteira |
+| mestre acordando a cada entrega, com o cache frio | despacho em onda, em primeiro plano; so uma tarefa por vez quando ela depende da anterior |
+| engenheiro retomado ao longo da obra | uma visita = um agente novo lendo a planta; o `registrar` avisa quando a visita passa de 100 respostas |
 | mestre subindo toda duvida | so sobe contrato, outra frente, dinheiro/acesso e o que nao tem volta; o resto ele decide |
 | telefone sem fio: o mestre entende outra coisa | tudo na planta, com tabela de casos; nada "de boca" no prompt |
 | contrato implicito entre as frentes | assinatura, campo e mensagem escritos na planta ANTES do despacho |
@@ -106,7 +115,7 @@ Medido no uso real: numa obra de site em modo god, a previa aprovada pelo dono v
 | teto furado (agente demais ao mesmo tempo) | teto e o recurso que limita (memoria, 1 emulador, 1 banco) escritos na planta; conferido no `conferir` |
 | a sessao cai no meio da frente e o trabalho do mestre ou do designer some | arquivo de estado do mestre e arquivo de notas do designer no disco, atualizados a cada tarefa; a retomada e agente novo que le estado, notas e diff, com lista fechada do que falta |
 | frentes dividindo a mesma pasta de build: uma larga sem compilar e trava as provas das outras | a planta diz qual pasta e comum; edicao grande em arquivo novo com troca no fim; prova de queda por chave ou em copia, nunca no arquivo comum |
-| operario no modelo errado (o mestre esqueceu o `model`: `orq-*` cai no frontmatter, generico cai na env ou no modelo do mestre) | `model` em TODA chamada do mestre; o `conferir` acusa `SEM-MODELO` |
+| operario no modelo ou esforco errado (o mestre esqueceu `model` ou `effort`) | os dois em TODA chamada do mestre; o `conferir` acusa `SEM-MODELO` e mostra o esforco real de cada um |
 | um 4o andar (operario abrindo agente) | papeis de operario nao tem a ferramenta; o `conferir` acusa `ANDAR-3` |
 | operario recebendo brief vago do mestre | brief desenhado, nivel 3 pra tudo que escreve, com as decisoes da planta coladas LITERAIS |
 | erro que cresce de andar em andar | conferencia em todo andar: o operario prova, o mestre roda o aceite, a vistoria olha a costura |

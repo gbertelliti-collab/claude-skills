@@ -59,7 +59,7 @@ Nao compensa: cache de 1 hora em subagente; tirar o arquivo de instrucoes do pro
 Passar no ACEITE nao e ficar bonito, e visual fatiado nao tem autor.
 
 - Tela que o dono julga pelo OLHO e tipo `design`, nao `front`: pagina ou tela nova, redesenho, acabamento, portar uma previa aprovada pro codigo.
-- Uma tela inteira tem UM autor. Quem desenha e o chefe, com a skill de design que o usuario usa aberta (ex.: `frontend-design`) e a referencia na mao. Varias telas com a direcao ja aprovada: um `orq-designer` (`opus`) por tela, em paralelo. Nunca sonnet, haiku ou `orq-executor`.
+- Uma tela inteira tem UM autor. Quem desenha e o chefe, com a skill de design que o usuario usa aberta (ex.: `frontend-design`) e a referencia na mao. Varias telas com a direcao ja aprovada: um `orq-designer` (`opus`) por tela, em paralelo, com a frase `Make visuals look better.` no brief. Nunca sonnet, haiku ou `orq-executor`.
 - Antes de desenhar, procure o que o dono ja aprovou: `DESIGN.md`, tokens e telas prontas de um projeto anterior parecido, notas de gosto (memoria, `CLAUDE.md`). A busca pode ir pra um `orq-leitor`; a leitura final e de quem desenha, e o brief do `orq-designer` leva os caminhos.
 - A previa aprovada e o contrato: portar e COPIAR o visual (medidas, espacamento, tipografia, cor, ordem, peso de cada bloco), nao "o conteudo e o tom". Largura fixa vira responsivo pelas mesmas proporcoes.
 - ACEITE e print de desktop e celular, pagina inteira, visto pelo chefe ao lado da referencia. Portao de acabamento da skill de design reprovou: volta pro autor.
@@ -137,7 +137,7 @@ O operario nao conhece a conversa, o projeto nem a sua decisao: tudo que ele pre
 | coordenacao (so no modo god) | `orquestrador:orq-mestre`, `orquestrador:orq-engenheiro` |
 
 - Em TODA chamada: `model` (alias da ficha: `haiku`, `sonnet`, `opus`), `effort` (o da ficha) e `description` = `[modelo:tipo] resumo`, unica na sessao (o `registrar --agente` e o `conferir` usam). A ferramenta nao aceita `effort`? Siga sem: o papel traz o dele.
-- Independentes na mesma mensagem, em background; espere a notificacao, nao leia o arquivo de saida.
+- Independentes na mesma mensagem, em background; espere a notificacao, nao leia o arquivo de saida. (Mestre do modo god despacha em primeiro plano: `modo-god.md`.)
 - O plugin confere cada despacho na hora e, se algo faltar, chega uma linha `orquestrador: aviso sobre o despacho`. Nao bloqueia: o operario ja esta rodando. Aplique no proximo e, se o aviso muda a entrega (brief sem ACEITE), mande o que faltou por SendMessage. `ORQ_SEM_AVISO_DESPACHO=1` desliga.
 - Papel `orq-*` nao existe na sessao? `general-purpose` com o mesmo `model` e `effort` e a ordem de ler `agents/orq-<papel>.md` do plugin.
 - Enquanto um executor esta vivo, o chefe nao escreve no git da pasta dele (add, commit, stash, checkout) nem edita os arquivos dele.

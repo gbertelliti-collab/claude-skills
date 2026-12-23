@@ -21,7 +21,7 @@ Responda ao usuario em ate 12 linhas, em linguagem simples, nesta ordem:
 - Nesta sessao: quantos operarios foram despachados, quantos estao sem registro e quais (pela descricao).
 - Na janela: a linha `operarios: ...` do resumo, copiada.
 - Por modelo: quem acerta de primeira e em que tipo de tarefa (2 ou 3 linhas tiradas da ficha), e os experimentos em aberto.
-- Token: a fatia do chefe, dos operarios e do modelo mais caro, com o aviso de que o valor e estimativa a preco de tabela.
+- Custo: a fatia do chefe, dos operarios e do modelo mais caro, mais a parte `esforco caro:` do resumo se ela aparecer, com o aviso de que o valor e estimativa a preco de tabela.
 - Uma linha final: o que esta pronto, o que falta registrar e o que depende do usuario.
 
 Numero so o que os comandos devolveram. Comando que falhar: diga qual falhou e a mensagem, sem tentar consertar.

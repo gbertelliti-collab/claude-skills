@@ -40,4 +40,4 @@ ACEITE B: `npm test -- src/telas/Carrinho.test.tsx` passa; abrir a tela com a AP
 ## Regras para os mestres
 
 - Planta fechada: duvida de contrato volta em `FALTA_DECISAO`, todas juntas, numa chamada so; duvida que e so da frente, decida e anote.
-- `model` explicito em toda chamada de operario; briefs nivel 3 pra tudo que escreve, com as decisoes acima coladas LITERAIS.
+- `model` e `effort` em toda chamada de operario, os da ficha; despacho em onda, em primeiro plano; briefs nivel 3 pra tudo que escreve, com as decisoes acima coladas LITERAIS.

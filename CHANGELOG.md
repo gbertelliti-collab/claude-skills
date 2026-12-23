@@ -2,6 +2,39 @@
 
 O plugin não tem número de versão: cada commit na `main` chega em quem instalou (veja "Receber atualizações" no README). As entradas abaixo são por data.
 
+## 2026-12-23: esforço, custo e versão do modelo entram na ficha
+
+O Opus 5.6 e o Sonnet 5.6 saíram em 21/12/2026. Antes de trocar os nomes, a skill foi medida de novo: cinco semanas de registro, uma bancada de 81 execuções com resposta conhecida e sessões de teste com a skill antiga e com a nova. O que mais pesava no custo era algo que a ficha não via: o esforço. Os números estão no README ("O que a troca de modelos mostrou") e em `fundamentos.md`, seção 5.
+
+### Novo
+
+- **Todo despacho leva `effort`.** A ficha sempre diz o esforço junto do modelo: Haiku em `high`, Sonnet em `medium`, Opus em `high` só em design, coordenação e revisão. O teto é `high`; `xhigh` e `max`, só por ordem sua ou do projeto.
+- **Os papéis trazem o esforço no arquivo.** Sem isso, agente no mesmo modelo da sessão herda o nível dela: sessão em `xhigh`, operário em `xhigh` sem ninguém pedir. Mestre e engenheiro também passam a compactar o contexto em 300 mil tokens.
+- **O registro guarda versão do modelo, esforço que rodou de verdade e custo**, a preço de tabela da API. A ficha ganha a linha `esforco:`, com o acerto e o custo mediano de cada versão e esforço.
+- **`operarios.py completar`** preenche esses campos nas tarefas antigas, lendo o transcript enquanto ele existe (o Claude Code apaga com uns 30 dias). O `atualizar` já chama o comando. Uma cópia do registro fica em `registro.jsonl.antes-de-completar`.
+- **Versão nova ganha chance nova.** Quando sai uma versão do modelo, a reprovação da versão anterior deixa de valer; com 4 tarefas na nova, só elas contam. A aprovação antiga segue valendo até lá.
+- **Lições do projeto aberto primeiro.** `ficha --projeto` escolhe outro; lição de outro projeto aparece com o nome dele na frente.
+- **`resumo` com custo:** as partes `custo:` (por modelo) e `esforco caro:` (quantas tarefas rodaram em `xhigh` ou `max`). O `conferir` ganhou a coluna do esforço.
+- **Aviso de esforço caro** no hook de despacho (pedido ou herdado da sessão) e no `registrar`.
+- **Modo god em onda.** O mestre escreve os briefs que podem andar juntos e despacha todos em primeiro plano: eles rodam em paralelo e ele acorda uma vez, não uma vez por entrega. Cada visita do engenheiro é um engenheiro novo, que lê a planta.
+- **Regra em todos os papéis:** nada rodando em segundo plano na hora de entregar. O chefe só recebe a última mensagem, e um aviso atrasado apagava o relatório.
+- **README com acerto e custo por esforço**, gerado do registro como o resto dos números.
+
+### Mudou
+
+- **`SKILL.md` 30% menor.** Números e histórias foram para `fundamentos.md`; ficaram as regras. Seção nova: "Pra onde vai o dinheiro".
+- **Revisor Opus pede `high`.** A ficha de revisão diz quando subir para Opus e com que esforço.
+- **Limite de agentes por sessão: 64**, como no Claude Code atual (eram 20). `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` continua mandando.
+- **A linha `tamanho:` da ficha é por tipo.** Com mais tarefas, a diferença entre tarefa pequena e grande só apareceu em edição de lógica.
+- **Falta do brief também não segura a promoção** do modelo mais barato. Antes só não contava na reprovação.
+- **`custo.py` com os preços dos modelos 5.6** e a faixa de preço do Haiku 5.5 acima de 100 mil tokens.
+
+### Corrigido
+
+- **Operário que recebeu mais de uma tarefa contava o custo inteiro em cada linha.** Cada linha passa a guardar só o trabalho da tarefa dela, e o `completar` conserta as antigas. No registro do autor, a soma saía 40% maior.
+- **Aviso falso de "brief sem ACEITE"** quando o brief mora num arquivo citado no prompt. O hook lê o arquivo, inclusive com espaço no caminho, e não confunde o arquivo do papel com o brief.
+- **Registrar duas vezes a mesma entrega** agora avisa, e a segunda linha entra com custo zero.
+
 ## 2026-11-30: limite de agentes, pasta dividida e agente longo
 
 Mais uma semana de uso: o registro foi a 862 tarefas, 412 novas, quase todas de uma obra grande em modo god com vários mestres. Os números estão no README ("O que mais uma semana mostrou").

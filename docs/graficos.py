@@ -51,17 +51,17 @@ TXT = {
         ficha_faixa="ficha: 1 linha por tarefa, e a rota se ajusta",
         banner_titulo="orquestrador: plugin do Claude Code com um chefe, operários Haiku e Sonnet e uma ficha que aprende",
         n1=("tarefas delegadas", "em %d dias, %d sessões", "e %d projetos diferentes"),
-        n2=("aprovadas de primeira", "%d de %d passaram na", "1ª conferência do chefe"),
-        n3=("voltaram para o chefe", "outras %d fecharam em", "até %d rodadas de correção"),
-        n4=("do custo em tokens", "é o que gastaram os %d", "agentes Haiku e Sonnet"),
-        n_titulo="%d tarefas delegadas, %d%% aprovadas de primeira, %d voltaram para o chefe, %s%% do custo nos agentes Haiku e Sonnet",
-        tipos_titulo="Resultado por tipo de tarefa", tipos_sub1="%d tarefas delegadas",
+        n2=("aprovadas de primeira", "%s de %s passaram na", "1ª conferência do chefe"),
+        n3=("voltaram para o chefe", "outras %s fecharam em", "até %d rodadas de correção"),
+        n4=("do custo em tokens", "é o que gastaram os %s", "agentes Haiku e Sonnet"),
+        n_titulo="%s tarefas delegadas, %d%% aprovadas de primeira, %s voltaram para o chefe, %s%% do custo nos agentes Haiku e Sonnet",
+        tipos_titulo="Resultado por tipo de tarefa", tipos_sub1="%s tarefas delegadas",
         tipos_sub2="o comprimento da barra é a quantidade de tarefas",
-        tipos_leg=("passou de primeira", "precisou de correção"), de="%d de %d", outros="outros %d tipos", outros1="outro tipo",
-        tipos_item="%s %d de %d de primeira",
+        tipos_leg=("passou de primeira", "precisou de correção"), de="%s de %s", outros="outros %d tipos", outros1="outro tipo",
+        tipos_item="%s %s de %s de primeira",
         custo_titulo="Quem trabalha e quem custa", custo_sub1="%s agentes e %s respostas em %d sessões inteiras",
         custo_sub2="custo em tokens ponderado pelo preço de cada modelo",
-        custo_leg=("parcela dos agentes", "parcela do custo"), agentes="%d agentes",
+        custo_leg=("parcela dos agentes", "parcela do custo"), agentes="%s agentes",
         custo_alt="Parcela dos agentes e parcela do custo por modelo", custo_item="%s %s%% dos agentes e %s%% do custo",
         passos=[("Ficha", "rota de cada tipo"), ("Quebrar", "tipo, dono, aceite"), ("Brief", "tudo desenhado"),
                 ("Despachar", "em paralelo"), ("Conferir", "chefe roda o aceite"), ("Registrar", "1 linha por tarefa")],
@@ -84,17 +84,17 @@ TXT = {
         ficha_faixa="scorecard: 1 line per task, and the route adjusts",
         banner_titulo="orquestrador: Claude Code plugin with a lead, Haiku and Sonnet workers and a scorecard that learns",
         n1=("tasks delegated", "in %d days, %d sessions", "and %d different projects"),
-        n2=("passed first try", "%d of %d passed the", "lead's first check"),
-        n3=("went back to the lead", "another %d closed within", "%d correction rounds"),
-        n4=("of the token cost", "is what the %d Haiku", "and Sonnet agents spent"),
-        n_titulo="%d tasks delegated, %d%% passed first try, %d went back to the lead, %s%% of the cost on Haiku and Sonnet agents",
-        tipos_titulo="Result by task type", tipos_sub1="%d tasks delegated",
+        n2=("passed first try", "%s of %s passed the", "lead's first check"),
+        n3=("went back to the lead", "another %s closed within", "%d correction rounds"),
+        n4=("of the token cost", "is what the %s Haiku", "and Sonnet agents spent"),
+        n_titulo="%s tasks delegated, %d%% passed first try, %s went back to the lead, %s%% of the cost on Haiku and Sonnet agents",
+        tipos_titulo="Result by task type", tipos_sub1="%s tasks delegated",
         tipos_sub2="bar length is the number of tasks",
-        tipos_leg=("passed first try", "needed correction"), de="%d of %d", outros="other %d types", outros1="one other type",
-        tipos_item="%s %d of %d first try",
+        tipos_leg=("passed first try", "needed correction"), de="%s of %s", outros="other %d types", outros1="one other type",
+        tipos_item="%s %s of %s first try",
         custo_titulo="Who works and who costs", custo_sub1="%s agents and %s replies in %d whole sessions",
         custo_sub2="token cost weighted by each model's price",
-        custo_leg=("share of agents", "share of cost"), agentes="%d agents",
+        custo_leg=("share of agents", "share of cost"), agentes="%s agents",
         custo_alt="Share of agents and share of cost by model", custo_item="%s %s%% of agents and %s%% of cost",
         passos=[("Scorecard", "route per type"), ("Split", "type, owner, check"), ("Brief", "fully drawn"),
                 ("Dispatch", "in parallel"), ("Check", "lead runs the check"), ("Log", "1 line per task")],
@@ -116,6 +116,11 @@ TXT = {
 def _mediana(valores):
     valores = [v for v in valores if v]
     return int(statistics.median(valores)) if valores else 0
+
+
+def conta_distintos(linhas, campo):
+    """Quantos valores diferentes; o campo e opcional no registro e pode faltar."""
+    return len(set(r[campo] for r in linhas if r.get(campo)))
 
 
 def coletar_esforco(linhas):
@@ -215,8 +220,8 @@ def coletar():
     dados = {
         "periodo": {"de": dias[0], "ate": dias[-1], "dias": len(dias)},
         "tarefas": len(linhas),
-        "sessoes": len(set(r["sessao"] for r in linhas)),
-        "projetos": len(set(r["projeto"] for r in linhas)),
+        "sessoes": conta_distintos(linhas, "sessao"),
+        "projetos": conta_distintos(linhas, "projeto"),
         "resultado": dict(resultado),
         "rodadas_max": max(r.get("rodadas") or 0 for r in linhas),
         "experimentos": sum(1 for r in linhas if r.get("experimento")),
@@ -352,9 +357,9 @@ def numeros(t, d, L, idioma, estreito):
     pct1a = int(100.0 * de1a / total + 0.5)
     itens = [
         (rb.milhar(total, idioma), L["n1"][0], L["n1"][1] % (d["periodo"]["dias"], d["sessoes"]), L["n1"][2] % d["projetos"]),
-        ("%d%%" % pct1a, L["n2"][0], L["n2"][1] % (de1a, total), L["n2"][2]),
-        (str(falhou), L["n3"][0], L["n3"][1] % (total - de1a - falhou), L["n3"][2] % d["rodadas_max"]),
-        (rb.pct(baratos_pct, idioma) + "%", L["n4"][0], L["n4"][1] % baratos_n, L["n4"][2]),
+        ("%d%%" % pct1a, L["n2"][0], L["n2"][1] % (rb.milhar(de1a, idioma), rb.milhar(total, idioma)), L["n2"][2]),
+        (rb.milhar(falhou, idioma), L["n3"][0], L["n3"][1] % rb.milhar(total - de1a - falhou, idioma), L["n3"][2] % d["rodadas_max"]),
+        (rb.pct(baratos_pct, idioma) + "%", L["n4"][0], L["n4"][1] % rb.milhar(baratos_n, idioma), L["n4"][2]),
     ]
     c = []
     w = 202 if estreito else 197
@@ -365,7 +370,7 @@ def numeros(t, d, L, idioma, estreito):
         c.append(texto(x + 18, y + 80, rotulo, 13.5, t["tinta"], 600))
         c.append(texto(x + 18, y + 102, sub1, 12, t["tinta2"]))
         c.append(texto(x + 18, y + 119, sub2, 12, t["tinta2"]))
-    titulo = L["n_titulo"] % (total, pct1a, falhou, rb.pct(baratos_pct, idioma))
+    titulo = L["n_titulo"] % (rb.milhar(total, idioma), pct1a, rb.milhar(falhou, idioma), rb.pct(baratos_pct, idioma))
     return svg(ESTREITO if estreito else LARGO, 296 if estreito else 140, titulo, c, t, estreito)
 
 
@@ -384,11 +389,11 @@ def tipos(t, d, L, idioma, estreito):
     escala = larg / float(maior)
     c = [texto(m, 24, L["tipos_titulo"], 16, t["tinta"], 700)]
     if estreito:
-        c.append(texto(m, 45, L["tipos_sub1"] % d["tarefas"], 13, t["tinta2"]))
+        c.append(texto(m, 45, L["tipos_sub1"] % rb.milhar(d["tarefas"], idioma), 13, t["tinta2"]))
         c.append(texto(m, 63, L["tipos_sub2"], 13, t["tinta2"]))
         yl = 90
     else:
-        c.append(texto(m, 45, (L["tipos_sub1"] % d["tarefas"]) + " · " + L["tipos_sub2"], 13, t["tinta2"]))
+        c.append(texto(m, 45, (L["tipos_sub1"] % rb.milhar(d["tarefas"], idioma)) + " · " + L["tipos_sub2"], 13, t["tinta2"]))
         yl = 72
     c += legenda([(t["s1"], L["tipos_leg"][0]), (t["s2"], L["tipos_leg"][1])], m, yl, t)
     y = yl + 28
@@ -403,9 +408,10 @@ def tipos(t, d, L, idioma, estreito):
         if n > ok:
             c.append(barra(x, y, w2, alt, t["s2"]))
             x += w2
-        c.append(texto(x + 10, y + 12.5, L["de"] % (ok, n), 12.5, t["tinta2"]))
+        c.append(texto(x + 10, y + 12.5, L["de"] % (rb.milhar(ok, idioma), rb.milhar(n, idioma)), 12.5, t["tinta2"]))
         y += passo
-    titulo = L["tipos_titulo"] + ": " + "; ".join(L["tipos_item"] % (a, k, n) for a, n, k in linhas)
+    titulo = L["tipos_titulo"] + ": " + "; ".join(
+        L["tipos_item"] % (a, rb.milhar(k, idioma), rb.milhar(n, idioma)) for a, n, k in linhas)
     return svg(ESTREITO if estreito else LARGO, y + (4 if estreito else 0), titulo, c, t, estreito)
 
 
@@ -413,8 +419,10 @@ def custo(t, d, L, idioma, estreito):
     cu = d["custo"]
     ordem = sorted(cu["por_modelo"].items(), key=lambda kv: -kv[1]["pct"])
     x0, larg, m = (100, 250, 8) if estreito else (150, 600, 0)
-    teto = 80.0
-    escala = larg / teto
+    # o eixo cresce quando algum modelo passa de 80%: fixo, a barra sairia do desenho
+    maior = max([v["pct"] for _, v in ordem] + [100.0 * v["agentes"] / cu["agentes"] for _, v in ordem])
+    teto = 80 if maior <= 80 else 100
+    escala = larg / float(teto)
     c = [texto(m, 24, L["custo_titulo"], 16, t["tinta"], 700)]
     sub1 = L["custo_sub1"] % (rb.milhar(cu["agentes"], idioma), rb.milhar(cu["respostas"], idioma), cu["sessoes"])
     if estreito:
@@ -427,7 +435,7 @@ def custo(t, d, L, idioma, estreito):
     c += legenda([(t["s1"], L["custo_leg"][0]), (t["s2"], L["custo_leg"][1])], m, yl, t)
     y = yl + 28
     fim = y + len(ordem) * 52 - 12
-    for marca in (20, 40, 60, 80):
+    for marca in range(20, teto + 1, 20):
         gx = x0 + marca * escala
         c.append('<path d="M%.1f %dV%d" stroke="%s" stroke-width="1"/>' % (gx, y - 12, fim, t["grade"]))
         c.append(texto(gx, fim + 17, "%d%%" % marca, 11.5, t["tinta3"], 400, "middle"))
@@ -436,7 +444,7 @@ def custo(t, d, L, idioma, estreito):
     for nome, v in ordem:
         ag = 100.0 * v["agentes"] / cu["agentes"]
         c.append(texto(x0 - 12, y + 13, nome.capitalize(), 13.5, t["tinta"], 600, "end"))
-        c.append(texto(x0 - 12, y + 29, L["agentes"] % v["agentes"], 11.5, t["tinta3"], 400, "end"))
+        c.append(texto(x0 - 12, y + 29, L["agentes"] % rb.milhar(v["agentes"], idioma), 11.5, t["tinta3"], 400, "end"))
         c.append(barra(x0, y, ag * escala, 16, t["s1"]))
         c.append(texto(x0 + max(ag * escala, 2) + 8, y + 12.5, br(ag, idioma) + "%", 12.5, t["tinta2"], extra=halo(t)))
         c.append(barra(x0, y + 18, v["pct"] * escala, 16, t["s2"]))

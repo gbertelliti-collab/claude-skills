@@ -114,6 +114,18 @@ class Blocos(unittest.TestCase):
         self.assertIn("| Haiku | 32 | 31 (97%) | 4 | 13 mil tokens | 103 mil |", b["modelos"])
         self.assertIn("| revisão | | 30 / 30 | 6 / 6 |", b["tipo-modelo"])
 
+    def test_milhar_com_separador(self):
+        d = dados_exemplo()
+        d["tarefas"], d["resultado"] = 2070, {"de_primeira": 744, "corrigido": 1301, "falhou": 25}
+        d["por_modelo"]["sonnet"].update(tarefas=1419, de_primeira=1190)
+        d["custo"]["por_modelo"]["sonnet"]["agentes"] = 1500
+        pt, en = rb.blocos(d, "pt", {}), rb.blocos(d, "en", {})
+        self.assertIn("das 1.326 que não passaram de primeira, 1.301 o próprio", pt["tipos-texto"])
+        self.assertIn("of the 1,326 that did not pass first time", en["tipos-texto"])
+        self.assertIn("| Sonnet | 1.419 | 1.190 (84%) |", pt["modelos"])
+        self.assertRegex(pt["custo-texto"], r"os 1\.\d{3} agentes Haiku e Sonnet")
+        self.assertRegex(en["custo-texto"], r"the 1,\d{3} Haiku and Sonnet agents")
+
     def test_real_en(self):
         b = rb.blocos(dados_exemplo(), "en", {})
         self.assertEqual(len(b), 13)

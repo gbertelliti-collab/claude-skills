@@ -10,7 +10,7 @@
 <rect x="40" y="205" width="79" height="24" rx="12" fill="#ffffff" stroke="#d1d9e0"/>
 <text x="79.5" y="221.5" font-size="12" fill="#59636e" font-weight="500" text-anchor="middle">5 skills</text>
 <rect x="127" y="205" width="79" height="24" rx="12" fill="#ffffff" stroke="#d1d9e0"/>
-<text x="166.5" y="221.5" font-size="12" fill="#59636e" font-weight="500" text-anchor="middle">5 agents</text>
+<text x="166.5" y="221.5" font-size="12" fill="#59636e" font-weight="500" text-anchor="middle">6 agents</text>
 <rect x="214" y="205" width="148" height="24" rx="12" fill="#ffffff" stroke="#d1d9e0"/>
 <text x="288.0" y="221.5" font-size="12" fill="#59636e" font-weight="500" text-anchor="middle">pure Python engine</text>
 <path d="M650 82V108M546 108H754M546 108V124M754 108V124M650 108V124" stroke="#818b98" stroke-width="1.5" fill="none"/>

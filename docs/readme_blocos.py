@@ -128,41 +128,45 @@ def _tipos_texto(d, idioma):
     cod = _soma(d, GRUPO_CODIGO)
     res = d["resultado"]
     rod = d["rodadas_max"]
+
+    def n(v):
+        return milhar(v, idioma)
+
     itens = []
     if ler["t"]:
         if pt:
-            s = "- **Ler, pesquisar e revisar:** %d de %d tarefas passaram de primeira" % (ler["p"], ler["t"])
+            s = "- **Ler, pesquisar e revisar:** %s de %s tarefas passaram de primeira" % (n(ler["p"]), n(ler["t"]))
             if ler["hk_t"]:
-                s += "; o Haiku recebeu %d delas e passou %d de primeira" % (ler["hk_t"], ler["hk_p"])
+                s += "; o Haiku recebeu %s delas e passou %s de primeira" % (n(ler["hk_t"]), n(ler["hk_p"]))
         else:
-            s = "- **Reading, research and review:** %d of %d tasks passed on the first check" % (ler["p"], ler["t"])
+            s = "- **Reading, research and review:** %s of %s tasks passed on the first check" % (n(ler["p"]), n(ler["t"]))
             if ler["hk_t"]:
-                s += "; Haiku got %d of them and passed %d first time" % (ler["hk_t"], ler["hk_p"])
+                s += "; Haiku got %s of them and passed %s first time" % (n(ler["hk_t"]), n(ler["hk_p"]))
         itens.append(s + ".")
     if cod["t"]:
         outras = cod["t"] - cod["p"]
         if pt:
-            s = "- **Escrever código (edição lógica e front):** %d de %d passaram de primeira" % (cod["p"], cod["t"])
+            s = "- **Escrever código (edição lógica e front):** %s de %s passaram de primeira" % (n(cod["p"]), n(cod["t"]))
             if outras:
-                s += "; das outras %d, %d o próprio operário corrigiu e %d o chefe terminou" % (
-                    outras, cod["corr"], cod["falh"])
+                s += "; das outras %s, %s o próprio operário corrigiu e %s o chefe terminou" % (
+                    n(outras), n(cod["corr"]), n(cod["falh"]))
         else:
-            s = "- **Writing code (logic edits and front end):** %d of %d passed on the first check" % (
-                cod["p"], cod["t"])
+            s = "- **Writing code (logic edits and front end):** %s of %s passed on the first check" % (
+                n(cod["p"]), n(cod["t"]))
             if outras:
-                s += "; of the other %d, the worker itself fixed %d and the lead finished %d" % (
-                    outras, cod["corr"], cod["falh"])
+                s += "; of the other %s, the worker itself fixed %s and the lead finished %s" % (
+                    n(outras), n(cod["corr"]), n(cod["falh"]))
         itens.append(s + ".")
     falhou = res.get("falhou", 0)
     nao = d.get("tarefas", sum(res.values())) - res.get("de_primeira", 0)
     corrigido = nao - falhou  # tudo que nao e de_primeira nem falhou (corrigido, escalado)
     if nao:
         if pt:
-            s = ("- **No total:** das %d que não passaram de primeira, %d o próprio operário corrigiu "
-                 "em até %d rodadas e %d o chefe terminou.") % (nao, corrigido, rod, falhou)
+            s = ("- **No total:** das %s que não passaram de primeira, %s o próprio operário corrigiu "
+                 "em até %d rodadas e %s o chefe terminou.") % (n(nao), n(corrigido), rod, n(falhou))
         else:
-            s = ("- **Overall:** of the %d that did not pass first time, the worker itself fixed %d "
-                 "within %d correction rounds and the lead finished %d.") % (nao, corrigido, rod, falhou)
+            s = ("- **Overall:** of the %s that did not pass first time, the worker itself fixed %s "
+                 "within %d correction rounds and the lead finished %s.") % (n(nao), n(corrigido), rod, n(falhou))
         itens.append(s)
     return "\n".join(itens)
 
@@ -182,8 +186,8 @@ def _tabela_modelos(d, idioma):
         r = d["por_modelo"][m]
         pc = _arred(Decimal(100 * r["de_primeira"]) / Decimal(r["tarefas"]), 0)
         saida = mil(r["saida_mediana"], idioma) + (" tokens")
-        linhas.append("| %s | %d | %d (%s%%) | %d | %s | %s |" % (
-            NOME_MODELO[m], r["tarefas"], r["de_primeira"], pc, r["respostas_mediana"],
+        linhas.append("| %s | %s | %s (%s%%) | %d | %s | %s |" % (
+            NOME_MODELO[m], milhar(r["tarefas"], idioma), milhar(r["de_primeira"], idioma), pc, r["respostas_mediana"],
             saida, mil(r["contexto_mediano"], idioma)))
     return "\n".join(linhas)
 
@@ -251,8 +255,8 @@ def _custo_texto(d, idioma):
         topo = "Medição do `custo.py` nas mesmas %d sessões, inteiras: %s agentes%s e %s respostas." % (
             c["sessoes"], milhar(c["agentes"], idioma), conta, milhar(c["respostas"], idioma))
         itens = [
-            "- **Haiku e Sonnet na conta:** os %d agentes Haiku e Sonnet são %s%% dos agentes e %s%% do custo." % (
-                ag_hs, pct(pag, idioma), pct(pct_hs, idioma)),
+            "- **Haiku e Sonnet na conta:** os %s agentes Haiku e Sonnet são %s%% dos agentes e %s%% do custo." % (
+                milhar(ag_hs, idioma), pct(pag, idioma), pct(pct_hs, idioma)),
             "- **Reler ou escrever:** %s%% do custo é reler contexto a cada resposta (%s%% leitura de cache, "
             "%s%% escrita de cache); o que os modelos escrevem é %s%%." % (
                 pct(relido, idioma), pct(comp["leitura_cache"], idioma),
@@ -288,8 +292,8 @@ def _custo_texto(d, idioma):
         topo = "Measured by `custo.py` over the same %d sessions, whole: %s agents%s and %s replies." % (
             c["sessoes"], milhar(c["agentes"], idioma), conta, milhar(c["respostas"], idioma))
         itens = [
-            "- **Haiku and Sonnet on the bill:** the %d Haiku and Sonnet agents are %s%% of the agents and %s%% of the cost." % (
-                ag_hs, pct(pag, idioma), pct(pct_hs, idioma)),
+            "- **Haiku and Sonnet on the bill:** the %s Haiku and Sonnet agents are %s%% of the agents and %s%% of the cost." % (
+                milhar(ag_hs, idioma), pct(pag, idioma), pct(pct_hs, idioma)),
             "- **Rereading vs. writing:** %s%% of the cost is rereading context on every reply (%s%% cache reads, "
             "%s%% cache writes); what the models write is %s%%." % (
                 pct(relido, idioma), pct(comp["leitura_cache"], idioma),

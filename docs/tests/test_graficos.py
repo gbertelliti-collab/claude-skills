@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -52,6 +53,42 @@ class Imagens(unittest.TestCase):
         d["custo"]["por_modelo"] = {"sonnet": d["custo"]["por_modelo"]["sonnet"]}
         self.assertEqual(len(graficos.gerar_imagens(d)), 48)
 
+    def test_numero_de_mil_ou_mais_sai_com_separador_em_todo_texto(self):
+        d = dados()
+        d["tarefas"] *= 10
+        d["resultado"] = {k: v * 100 for k, v in d["resultado"].items()}
+        d["tarefas"] = sum(d["resultado"].values())
+        for t in d["por_tipo"]:
+            t["tarefas"] *= 100
+            t["de_primeira"] *= 100
+        for v in d["custo"]["por_modelo"].values():
+            v["agentes"] *= 100
+        d["custo"]["agentes"] *= 100
+        for caminho, conteudo in graficos.gerar_imagens(d).items():
+            raiz = ET.fromstring(conteudo.encode("utf-8"))
+            texto = " | ".join("".join(e.itertext()) for e in raiz.iter()
+                               if e.tag.rsplit("}", 1)[-1] in ("text", "title"))
+            self.assertIsNone(re.search(r"\d{4,}", texto), caminho + ": " + texto[:300])
+
+    def test_modelo_acima_de_80_por_cento_do_custo_cabe_no_desenho(self):
+        d = dados()
+        pm = d["custo"]["por_modelo"]
+        for v in pm.values():
+            v["pct"] = 1.0
+        pm["opus"]["pct"] = 97.0
+        for caminho, conteudo in graficos.gerar_imagens(d).items():
+            if "/custo-" not in caminho:
+                continue
+            largura = graficos.ESTREITO if caminho.endswith("-estreito.svg") else graficos.LARGO
+            raiz = ET.fromstring(conteudo.encode("utf-8"))
+            for e in raiz.iter():
+                if e.tag.rsplit("}", 1)[-1] != "text" or e.get("text-anchor", "start") != "start":
+                    continue
+                if not "".join(e.itertext()).endswith("%"):
+                    continue
+                # 40 px: a largura de "97,0%" no corpo 12,5
+                self.assertLessEqual(float(e.get("x")) + 40, largura, caminho)
+
     def test_um_tipo_so_no_resto_sai_no_singular(self):
         d = dados()
         d["por_tipo"] = [t for t in d["por_tipo"] if t["tarefas"] >= graficos.MIN_LINHA and t["tipo"] != "outro"]
@@ -91,6 +128,11 @@ class Esforco(unittest.TestCase):
         self.assertEqual((opus["tarefas"], opus["de_primeira"], opus["custo_vezes_sonnet"]), (10, 9, 18.0))
         self.assertAlmostEqual(opus["custo_pct"], 100.0 * 90 / (10 + 90 + 270), places=2)
         self.assertNotIn("usd", json.dumps(e))
+
+    def test_tarefa_sem_projeto_nao_quebra_a_contagem(self):
+        linhas = [{"projeto": "a"}, {"projeto": "b"}, {"projeto": "a"}, {}, {"projeto": None}]
+        self.assertEqual(graficos.conta_distintos(linhas, "projeto"), 2)
+        self.assertEqual(graficos.conta_distintos(linhas, "sessao"), 0)
 
     def test_registro_sem_custo_nao_quebra(self):
         self.assertIsNone(graficos.coletar_esforco([{"modelo": "sonnet", "resultado": "de_primeira"}]))

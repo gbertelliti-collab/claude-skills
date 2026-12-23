@@ -1562,8 +1562,9 @@ def _avisos_registrar(rec, args):
             exp = rota.get("experimento")
             if exp and exp["modelo"] in ESCADA and ESCADA.index(exp["modelo"]) < ESCADA.index(modelo):
                 print("AVISO: tarefa pequena (%d respostas) de primeira em %s: a proxima parecida de %s "
-                      "vale o experimento em %s brief %d (feitos %d de %d), registrando com --experimento."
-                      % (r1, modelo, tipo, exp["modelo"], exp["brief"], exp["feitos"], exp["meta"]),
+                      "vale o experimento em %s brief %d effort %s (feitos %d de %d), registrando com "
+                      "--experimento." % (r1, modelo, tipo, exp["modelo"], exp["brief"], exp["effort"],
+                                          exp["feitos"], exp["meta"]),
                       file=sys.stderr)
     except Exception:
         pass
@@ -1846,7 +1847,8 @@ def projeto_da_pasta(regs, pasta=None):
 
 
 def _por_projeto(itens, projeto, maximo, max_outros):
-    """itens = [(registro, texto)]. Devolve [(prefixo, itens_do_grupo, quantos_mostrar)]."""
+    """itens = [(registro, texto)]. Devolve (itens que valem, quantos mostrar, funcao do prefixo): os do
+    projeto sem prefixo; se ele nao tem nenhum, poucos dos outros com o nome do projeto na frente."""
     if not projeto:
         return itens, maximo, lambda p: "(%s) " % p if p else ""
     alvo = projeto.strip().lower()
@@ -2071,7 +2073,7 @@ def rota_tipo(regs, tipo, agora=None, projeto=None):
         versao = "%d.%d" % atual if atual else None
     if experimento:
         experimento["effort"] = effort_padrao(tipo, experimento["modelo"])
-        experimento["avisos"]= avisos_par(regs, tipo, experimento["modelo"])
+        experimento["avisos"] = avisos_par(regs, tipo, experimento["modelo"])
         experimento["feitos"] = len([r for r in _pares(regs, tipo, experimento["modelo"])
                                      if r.get("experimento") is True
                                      and r["brief"] == experimento["brief"]])
@@ -2166,8 +2168,8 @@ def texto_rota(r):
         L.append("  licao: " + l)
     e = r["experimento"]
     if e:
-        L.append("  experimento: %s brief %d (%s; feitos %d de %d)" % (
-            e["modelo"], e["brief"], e["motivo"], e["feitos"], e["meta"]))
+        L.append("  experimento: %s brief %d effort %s (%s; feitos %d de %d)" % (
+            e["modelo"], e["brief"], e["effort"], e["motivo"], e["feitos"], e["meta"]))
         for a in e.get("avisos", []):
             L.append("    " + a)
     if r["esforcos"]:
@@ -2708,9 +2710,9 @@ def avaliar_despacho(d, regs=None):
         rota = rota_tipo(regs, tag_tipo)
         chave_f = "%s:%s:%s" % (grande, tag_tipo, time.strftime("%Y-%m-%d"))   # 1x por dia, por sessao
         if quer_f and rota["modelo"] in ("haiku", "sonnet") and not _ja_avisou(sessao, chave_f):
-            msg = ("%s em execucao: a ficha manda %s brief %d pra %s. Modelo maior nao compra "
-                   "acerto: tarefa menor e brief nivel 3 primeiro. Se foi ordem do usuario ou "
-                   "regra do projeto, siga." % (grande, rota["modelo"], rota["brief"], tag_tipo))
+            msg = ("%s em execucao: a ficha manda %s brief %d effort %s pra %s. Modelo maior nao compra "
+                   "acerto: tarefa menor e brief nivel 3 primeiro. Se foi ordem do usuario ou regra do "
+                   "projeto, siga." % (grande, rota["modelo"], rota["brief"], rota["effort"], tag_tipo))
             st = rota.get("stats") if isinstance(rota.get("stats"), dict) else {}
             sg, sr = st.get(grande), st.get(rota["modelo"])
             if (isinstance(sg, dict) and isinstance(sr, dict)
@@ -2729,9 +2731,9 @@ def avaliar_despacho(d, regs=None):
                 and ex["modelo"] in ESCADA
                 and ESCADA.index(ex["modelo"]) < ESCADA.index(rota["modelo"])
                 and not _ja_avisou(sessao, "exp:%s" % tag_tipo)):
-            av.append("experimento aberto em %s: %s brief %d (feitos %d de %d). Se a proxima tarefa "
-                      "do tipo for das mais mecanicas, despache nela e registre com --experimento."
-                      % (tag_tipo, ex["modelo"], ex["brief"], ex["feitos"], ex["meta"]))
+            av.append("experimento aberto em %s: %s brief %d effort %s (feitos %d de %d). Se a proxima "
+                      "tarefa do tipo for das mais mecanicas, despache nela e registre com --experimento."
+                      % (tag_tipo, ex["modelo"], ex["brief"], ex["effort"], ex["feitos"], ex["meta"]))
             _marcar_avisou(sessao, "exp:%s" % tag_tipo)
     for chave, msg in _avisos_effort(d, ti, sessao, papel, tag_tipo, efetivo):
         if len(av) < 6 and not _ja_avisou(sessao, chave):
@@ -2807,17 +2809,17 @@ def cmd_despacho(args):
 
 
 def cmd_atualizar(args):
-    path = p_ficha()
-    if not path:
-        print("aviso: ORQ_FICHA nao definida; ficha nao gravada (defina ORQ_FICHA com o caminho "
-              "de um arquivo .md)", file=sys.stderr)
-        return 0
     try:
         comp = completar_registro()
         if comp["completados"] > 0:
             print("completados: %d registros antigos com versao, esforco e custo" % comp["completados"])
     except Exception as e:
         print("aviso: nao consegui completar os registros antigos: %s" % e, file=sys.stderr)
+    path = p_ficha()
+    if not path:
+        print("aviso: ORQ_FICHA nao definida; ficha nao gravada (defina ORQ_FICHA com o caminho "
+              "de um arquivo .md)", file=sys.stderr)
+        return 0
     regs = ler_registro()
     bloco = gerar_bloco(regs)
     criado = False

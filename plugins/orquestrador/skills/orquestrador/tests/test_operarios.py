@@ -936,7 +936,7 @@ class TestExperimentoForte(Base):
                         "--rodadas", "0", "--brief", "3", "--experimento")
         self.assertEqual(p.returncode, 0, p.stderr)
         p = self.run_op("ficha", "--tipo", "front")
-        self.assertIn("experimento: haiku brief 3 (", p.stdout)
+        self.assertIn("experimento: haiku brief 3 effort high (", p.stdout)
         self.assertIn("feitos 1 de 4", p.stdout)
 
 
@@ -1950,7 +1950,7 @@ class TestPrimeiraEntrega(Base):
         p = self.registra(ev, "de_primeira", 0)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("AVISO: tarefa pequena (5 respostas) de primeira em sonnet: a proxima parecida "
-                      "de edicao-mecanica vale o experimento em haiku brief 3 (feitos 0 de 4), "
+                      "de edicao-mecanica vale o experimento em haiku brief 3 effort high (feitos 0 de 4), "
                       "registrando com --experimento.", p.stderr)
         # com --experimento
         p = self.registra(ev, "de_primeira", 0, "--experimento")
@@ -2263,7 +2263,7 @@ class TestDespacho(Base):
         c = self.ctx(self.desp("[sonnet:front] cartao", st="orquestrador:orq-executor",
                                model="claude-opus-5-5"))
         self.assertIn("a descricao diz sonnet e o model e claude-opus-5-5", c)
-        self.assertIn("opus em execucao: a ficha manda sonnet brief 3 pra front", c)
+        self.assertIn("opus em execucao: a ficha manda sonnet brief 3 effort medium pra front", c)
 
     def test_6_tipo_inexistente(self):
         c = self.ctx(self.desp("[sonnet:fronte] x", prompt="x"))
@@ -2656,7 +2656,7 @@ class TestVivos(Base):
         self.grava("front", "opus", "corrigido", n=2, brief=3, tokens_saida=200000)
         self.grava("front", "sonnet", "de_primeira", n=4, brief=3, tokens_saida=20000)
         c = self.ctx(self.desp("[opus:front] cartao", model="opus", sid="s1"))
-        self.assertIn("opus em execucao: a ficha manda sonnet brief 3 pra front", c)
+        self.assertIn("opus em execucao: a ficha manda sonnet brief 3 effort medium pra front", c)
         self.assertIn("No registro: opus 2/4 de primeira", c)
         self.assertIn("sonnet 4/4 de primeira", c)
 

@@ -184,6 +184,15 @@ class TestCompletar(Base):
         self.assertIn("completados: 1", p.stdout)
         self.assertTrue(os.path.exists(self.ficha))
 
+    def test_atualizar_sem_ficha_tambem_completa(self):
+        self.transcript(parado_s=3600)
+        self.escreve(self.linha("a1") + "\n")
+        self.env.pop("ORQ_FICHA", None)
+        p = self.run_op("atualizar")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("completados: 1", p.stdout)
+        self.assertIn("ORQ_FICHA nao definida", p.stderr)
+
     def test_atualizar_mesmo_com_falha(self):
         self.escreve(self.linha("a1") + "\n")
         with mock.patch.dict(os.environ, self.env), \

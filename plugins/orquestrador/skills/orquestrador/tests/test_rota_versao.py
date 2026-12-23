@@ -79,7 +79,7 @@ class TestRotaVersao(Base):
             self.grava("busca", "haiku", "falhou", n=4, brief=L, versao=V54)
         self.grava("texto", "haiku", "de_primeira", versao=H55)
         r = self.ficha_json("busca")
-        self.confere(r, "haiku", 2, "medium")
+        self.confere(r, "haiku", 2, operarios.effort_padrao("busca", "haiku"))
         self.assertIn("a 5.5 ganha nova chance", r["motivo"])
 
     def test_promocao_so_com_a_versao_nova(self):
@@ -89,6 +89,14 @@ class TestRotaVersao(Base):
         r = self.ficha_json("edicao-mecanica")
         self.assertEqual(r["modelo"], "sonnet", r["motivo"])
         self.assertNotIn("promovido", r["motivo"])
+
+    def test_promove_quando_so_a_versao_nova_acerta(self):
+        self.grava("edicao-mecanica", "haiku", "corrigido", n=4, brief=3, versao=H55)
+        self.grava("edicao-mecanica", "haiku", "de_primeira", n=4, brief=3,
+                   versao="claude-haiku-5-6-20261221")
+        r = self.ficha_json("edicao-mecanica")
+        self.assertEqual((r["modelo"], r["brief"]), ("haiku", 3), r["motivo"])
+        self.assertIn("promovido: haiku de primeira 4/4", r["motivo"])
 
     def test_precisa_ajuda_vai_para_high(self):
         for L in (2, 3):

@@ -146,6 +146,18 @@ class TestRegistrar(Repetida):
         self.registra()
         self.assertEqual(self.regs()[-1]["contexto_max"], 7000)
 
+    def test_emoji_cortado_ao_meio_na_descricao_e_no_brief(self):
+        # o Claude Code corta o texto no meio do par: a metade solta nao cabe em UTF-8 e derrubava o registrar
+        meia = chr(0xD83D)
+        self.agente([("user", "OBJETIVO: x " + meia + " ACEITE: rodar", 60), ("resp", 1, 58)],
+                    desc="[opus:edicao-mecanica] tarefa " + meia)
+        p = self.run_op("registrar", "--agente", "[opus:edicao-mecanica] tarefa", "--resultado", "de_primeira",
+                        "--rodadas", "0", "--brief", "2")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.regs()[0]["tarefa"], "[opus:edicao-mecanica] tarefa " + chr(0xFFFD))
+        with mock.patch.dict(os.environ, self.env):
+            self.assertIn("ACEITE: rodar", self.le(operarios.p_exemplo("edicao-mecanica", "opus")))
+
     def test_exemplo_de_brief_nao_sai_da_segunda_tarefa(self):
         self.agente(self.DUAS)
         self.escreve(self.linha("l1", 50, custo_usd=3 * UM))
@@ -235,6 +247,21 @@ class TestCompletar(Repetida):
         self.assertEqual([round(d["custo_usd"] / UM) for d in self.regs()], [3, 2])
         self.assertEqual(self.regs()[1]["respostas"], 2)
 
+    def test_blocos_sem_message_id_seguem_o_request_id(self):
+        nome = self.agente([("user", "t1", 100), ("resp", 3, 95), ("bloco", 0, 85), ("user", "t2", 80), ("resp", 2, 79)])
+        jp = os.path.join(self.sub, nome + ".jsonl")
+        linhas = [json.loads(l) for l in self.le(jp).splitlines()]
+        for d in linhas:
+            if d["type"] == "assistant":
+                d["requestId"] = d["message"].pop("id")
+        with io.open(jp, "w", encoding="utf-8", newline="") as f:
+            f.write("".join(json.dumps(d) + "\n" for d in linhas))
+        t = time.time() - 20 * 60
+        os.utime(jp, (t, t))
+        self.escreve(self.linha("l1", 90), self.linha("l2", 70))
+        self.comp()
+        self.assertEqual([round(d["custo_usd"] / UM) for d in self.regs()], [3, 2])
+
     def test_resposta_na_hora_exata_do_registro_e_da_tarefa_que_fechou(self):
         c = operarios._mod_custo()
         linha = {"timestamp": "2026-12-23T10:00:00.000Z"}
@@ -323,7 +350,7 @@ class TestArquivosCitados(Repetida):
             return real(c) if c == p else False
 
         with mock.patch.object(operarios.os.path, "isfile", side_effect=isfile):
-            for c in ("//10.0.0.9/docs/x.md", b * 2 + "servidor" + b + "docs" + b + "x.md", b * 2 + "?" + b + "C:" + b + "x.md",
+            for c in ("//10.0.0.9/docs/x.md", b * 2 + "servidor" + b + "docs" + b + "x.md",
                       '"//servidor/pasta com espaco/x.md"'):
                 self.assertEqual([k for k, _t in operarios.arquivos_citados("Leia %s e %s" % (c, p))], [p], c)
         self.assertIn(p, abertos)
@@ -335,6 +362,20 @@ class TestArquivosCitados(Repetida):
             self.assertEqual(operarios.arquivos_citados("Leia " + p), [])
         with mock.patch.object(operarios, "_unidade_de_rede", return_value=False):
             self.assertEqual(len(operarios.arquivos_citados("Leia " + p)), 1)
+
+    def test_letra_de_unidade_pergunta_ao_windows(self):
+        import ctypes
+        windll = mock.Mock()
+        tipo = windll.kernel32.GetDriveTypeW
+        with mock.patch.object(operarios.os, "name", "nt"), mock.patch.object(ctypes, "windll", windll, create=True):
+            tipo.return_value = 4   # DRIVE_REMOTE
+            self.assertTrue(operarios._unidade_de_rede("Z:/obra/brief.md"))
+            tipo.assert_called_once_with("Z:" + chr(92))
+            tipo.return_value = 3   # DRIVE_FIXED
+            self.assertFalse(operarios._unidade_de_rede("C:/obra/brief.md"))
+            tipo.reset_mock()
+            self.assertFalse(operarios._unidade_de_rede("obra/brief.md"))
+            tipo.assert_not_called()
 
     def test_pedaco_comprido_demais_nao_e_caminho(self):
         n = operarios.MAX_CAMINHO

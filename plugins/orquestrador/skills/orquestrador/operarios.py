@@ -204,9 +204,14 @@ def redigir(texto):
     return t, list(cls)
 
 
+# metade solta de um emoji (texto cortado no meio do par): nao cabe em UTF-8 e derrubaria a gravacao
+_RE_MEIO_EMOJI = re.compile(r"[\ud800-\udfff]")
+
+
 def _limpar(s):
     """Uma linha so, sem marcadores de comentario HTML nem pipe."""
-    s = re.sub(r"\s+", " ", str(s if s is not None else "")).strip()
+    s = _RE_MEIO_EMOJI.sub("\ufffd", str(s if s is not None else ""))
+    s = re.sub(r"\s+", " ", s).strip()
     for _ in range(6):
         antes = s
         s = s.replace("-->", "- ->").replace("<!--", "<!- -").replace("|", "/")
@@ -1404,7 +1409,7 @@ def completar_registro(agora=None):
             inteiro = analisar_agente(meta)
             a.update((k, inteiro[k]) for k in ("versao", "effort"))
         m = medir_transcript(jsonl, desde, ate)
-        falhou = falhou or (m is None and bool(a["respostas"]))
+        falhou = falhou or (m is None and bool(a["versao"]))   # sem versao = so erro da API: nao ha o que medir
         if not _mudancas_completar(d, a, m, parte):
             cont["ja_completos"] += 1
             continue
@@ -1439,7 +1444,7 @@ def completar_registro(agora=None):
         if feitos:
             copia = reg + ".antes-de-completar"
             if not os.path.exists(copia):   # so a 1a: e a unica com os numeros de antes da migracao
-                shutil.copyfile(reg, copia)
+                _gravar_atomico(copia, "".join(linhas))   # inteira ou nenhuma
             _gravar_atomico(reg, "".join(novas))
         return feitos
 
@@ -1677,7 +1682,7 @@ def cmd_registrar(args):
                 t = _trunc(t, MAX_BRIEF_EXEMPLO)
                 cab = "# %s | %s | %s" % (ts[:10], rec.get("projeto", "-"), rec.get("tarefa", "-"))
                 os.makedirs(p_exemplos(), exist_ok=True)
-                with io.open(p_exemplo(tipo, modelo), "w", encoding="utf-8", newline="") as f:
+                with io.open(p_exemplo(tipo, modelo), "w", encoding="utf-8", errors="replace", newline="") as f:
                     f.write(cab + "\n\n" + t + "\n")
         except OSError as e:
             print("AVISO: nao consegui salvar o exemplo: %s" % e, file=sys.stderr)
@@ -1791,16 +1796,21 @@ def _pares(regs, tipo, m):
 
 
 def _da_versao(regs, m, atual):
-    """id() dos registros de m que contam na versao atual: os que a dizem e, depois do primeiro deles, os
-    sem versao (registrar com --tipo e --modelo, sem transcript, nao grava versao)."""
-    out, vista = set(), False
-    for r in regs:
-        if r["modelo"] != m:
-            continue
-        v = num_versao(r.get("versao"))
-        vista = vista or v == atual
-        if v == atual or (v is None and vista):
-            out.add(id(r))
+    """id() dos registros de m que contam na versao atual: os que a dizem e os sem versao (registrar com
+    --tipo e --modelo, sem transcript, nao grava versao) que vieram depois do primeiro deles, pela hora.
+    Linha sem hora legivel vale pela posicao no arquivo."""
+    dizem, mudos = [], []
+    for i, r in enumerate(regs):
+        if r["modelo"] == m:
+            v = num_versao(r.get("versao"))
+            if v == atual or v is None:
+                (mudos if v is None else dizem).append((i, _epoca(r.get("ts")), r))
+    if not dizem:
+        return set()
+    primeiro = min(((h, i) for i, h, _r in dizem if h is not None), default=None)
+    out = set(id(r) for _i, _h, r in dizem)
+    out.update(id(r) for i, h, r in mudos
+               if (i > dizem[0][0] if h is None or primeiro is None else (h, i) > primeiro))
     return out
 
 

@@ -65,6 +65,17 @@ class TestRotaVersao(Base):
         r = self.ficha_json("debug")   # 4 velhas ruins + 3 novas boas: o balde inteiro nao reprova a 5.6
         self.assertEqual(r["modelo"], "sonnet", r["motivo"])
 
+    def test_registro_juntado_fora_de_ordem_vale_a_hora(self):
+        # dois registros colados: a falha velha ficou abaixo da primeira linha da 5.6
+        self.grava("texto", "sonnet", "de_primeira", brief=3, versao=V56)
+        self.velhas_falhas(dias=60)
+        self.nova_chance()
+
+    def test_linha_sem_hora_vale_a_posicao(self):
+        self.grava("texto", "sonnet", "de_primeira", brief=3, versao=V56)
+        self.velhas_falhas(ts="ontem")
+        self.confere(self.ficha_json("debug"), "opus", 3, "medium")
+
     def test_aprovacao_antiga_continua_valendo(self):
         self.grava("debug", "sonnet", "de_primeira", n=6, brief=3, versao=V55)
         self.grava("debug", "sonnet", "corrigido", n=2, brief=3, versao=V56)

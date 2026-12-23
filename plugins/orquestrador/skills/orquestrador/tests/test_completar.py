@@ -240,6 +240,39 @@ class TestCompletar(Base):
         self.assertEqual(self.comp()["completados"], 1)
         self.assertEqual(self.bytes_reg(copia), original.encode("utf-8"))
 
+    def test_copia_cortada_nao_fica_no_lugar_da_boa(self):
+        # disco cheio no meio da copia: se a metade ficasse com o nome final, a passada seguinte migraria sem copia boa
+        self.transcript(parado_s=3600)
+        original = self.linha("a1") + "\n"
+        self.escreve(original)
+        copia = self.registro + ".antes-de-completar"
+        real = os.replace
+
+        def cheio(de, para):
+            if para == copia:
+                raise OSError("disco cheio")
+            return real(de, para)
+
+        with mock.patch.object(operarios.os, "replace", side_effect=cheio):
+            with self.assertRaises(OSError):
+                self.comp()
+        self.assertFalse(os.path.exists(copia))
+        self.assertEqual(self.bytes_reg(), original.encode("utf-8"))
+        self.assertEqual(self.comp()["completados"], 1)
+        self.assertEqual(self.bytes_reg(copia), original.encode("utf-8"))
+
+    def test_operario_so_com_erro_da_api_nao_impede_a_marca(self):
+        # <synthetic> conta como resposta e nao tem custo: sem a marca, toda passada releria todos os transcripts
+        jp = self.transcript(parado_s=3600)
+        texto = self.le(jp)
+        with io.open(jp, "w", encoding="utf-8", newline="") as f:
+            f.write(texto.replace("claude-opus-5-6", "<synthetic>"))
+        t = time.time() - 3600
+        os.utime(jp, (t, t))
+        self.escreve(self.linha("a1") + "\n")
+        self.comp()
+        self.assertIsNotNone(self.marca())
+
     def test_atualizar_completa_e_grava_ficha(self):
         self.transcript(parado_s=3600)
         self.escreve(self.linha("a1") + "\n")

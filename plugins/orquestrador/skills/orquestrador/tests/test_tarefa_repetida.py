@@ -171,6 +171,39 @@ class TestCompletar(Repetida):
         self.assertEqual((b["versao"], b["effort"]), ("claude-opus-5-6", "high"))
         self.assertEqual(self.comp()["completados"], 0)
 
+    def test_segunda_passada_so_rele_o_que_mudou(self):
+        def passada(minutos_atras):
+            t = time.time() - minutos_atras * 60
+            os.utime(self.registro + ".completado", (t, t))
+
+        def custos():
+            return [round(d["custo_usd"] / UM) for d in self.regs()]
+
+        self.agente(self.TRES[:4], parado_min=75)   # mexido depois do registro de l1
+        self.escreve(self.linha("l1", 90))
+        self.comp()
+        self.assertEqual(custos(), [5])
+        passada(60)
+        real = operarios.analisar_agente
+        with mock.patch.object(operarios, "analisar_agente", side_effect=real) as an:
+            self.assertEqual(self.comp()["ja_completos"], 1)
+            self.assertEqual(an.call_count, 0)   # nada mudou: nao abre transcript
+        passada(60)
+        self.escreve(self.regs()[0], self.linha("l2", 50))   # linha nova: a primeira devolve o que nao e dela
+        self.comp()
+        self.assertEqual(custos(), [3, 2])
+        passada(45)
+        self.agente(self.TRES[:4] + [("resp", 1, 30)], parado_min=29)   # o transcript cresceu
+        self.comp()
+        self.assertEqual(custos(), [3, 3])
+
+    def test_linha_com_hora_torta_nao_estraga_as_outras(self):
+        self.agente(self.TRES[:4])
+        self.escreve(self.linha("l0", 95, ts="ontem"), self.linha("l1", 90), self.linha("l2", 70))
+        self.comp()
+        r = {d["id"]: d for d in self.regs()}
+        self.assertEqual([round(r[k]["custo_usd"] / UM) for k in ("l1", "l2")], [3, 2])
+
     def test_transcript_sem_hora_fica_todo_na_primeira_linha(self):
         self.agente(self.TRES[:4], com_hora=False)
         self.escreve(self.linha("l1", 90), self.linha("l2", 70))

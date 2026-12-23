@@ -1222,7 +1222,7 @@ def _mudancas_completar(d, a, m, parte=0):
     tarefa do operario ela e (0 = a unica). Decide sempre com o registro atual (relido na trava)."""
     mud = {}
     a = a if isinstance(a, dict) else {}
-    refaz = _acumulado(d, parte)
+    refaz = bool(a) and _acumulado(d, parte)
     if refaz:
         mud.update(parte=parte, tokens_saida=a["tokens_saida"], tokens_v=TOKENS_V, respostas=a["respostas"],
                    respostas_1a=_respostas_1a(a, d.get("rodadas") or 0))
@@ -1256,10 +1256,9 @@ def _trechos(regs):
         por.setdefault(d["agente"], []).append(d)
     out = {}
     for g in por.values():
-        horas = [(_epoca(d.get("ts")), i, d["id"]) for i, d in enumerate(g)]
-        if len(g) < 2 or any(h[0] is None for h in horas):
+        horas = sorted((t, i, d["id"]) for i, d in enumerate(g) for t in [_epoca(d.get("ts"))] if t is not None)
+        if len(horas) < 2:
             continue
-        horas.sort()
         for k, (t, _i, id_) in enumerate(horas):
             out[id_] = (horas[k - 1][0] if k else None, t if k < len(horas) - 1 else None, k + 1)
     return out
@@ -1326,6 +1325,15 @@ def completar_registro(agora=None):
     cont["com_agente"] = len(regs)
     idx = _indice_subagents()
     trechos = _trechos(regs)
+    # hora da ultima passada: transcript parado desde antes dela, de operario sem linha nova, ja foi lido
+    marca = reg + ".completado"
+    try:
+        passada = os.path.getmtime(marca)
+    except OSError:
+        passada = None
+    ultima_linha = {}
+    for d in regs:
+        ultima_linha[d["agente"]] = max(_epoca(d.get("ts")) or 0, ultima_linha.get(d["agente"], 0))
     pend = {}
     for d in regs:
         desde, ate, parte = trechos.get(d["id"], (None, None, 0))
@@ -1342,7 +1350,9 @@ def completar_registro(agora=None):
             continue
         ts = _parse_ts(d["ts"]) if _tem_texto(d.get("ts")) else None
         mexido_depois = ts is not None and mtime > ts.timestamp() + 60
-        if not falta and not mexido_depois:
+        ja_lido = (passada is not None and mtime < passada - COMPLETAR_ASSENTADO_S
+                   and ultima_linha[d["agente"]] < passada)
+        if not falta and (ja_lido or not mexido_depois):
             cont["ja_completos"] += 1
             continue
         if agora - mtime < COMPLETAR_ASSENTADO_S and not _finished(meta):
@@ -1357,7 +1367,13 @@ def completar_registro(agora=None):
             cont["ja_completos"] += 1
             continue
         pend[d["id"]] = (a, m, parte)
+
+    def marcar():
+        with open(marca, "a"):
+            os.utime(marca, (agora, agora))
+
     if not pend:
+        marcar()
         return cont
 
     def trabalho():
@@ -1383,6 +1399,7 @@ def completar_registro(agora=None):
         return feitos
 
     cont["completados"] = _com_trava(reg + ".trava", trabalho)
+    marcar()
     return cont
 
 
@@ -2081,7 +2098,7 @@ def rota_tipo(regs, tipo, agora=None, projeto=None):
     # 1) promocao
     for m in ([] if tipo in TIPOS_SEM_DESCIDA else ESCADA[:idx]):
         for L in (1, 2, 3):
-            b = _balde(regs, tipo, m, L)
+            b = [r for r in _balde(regs, tipo, m, L) if not _do_brief(r)]   # falta do brief nao julga o modelo
             s = _bstats(b)
             if s["n"] >= MIN_N and s["p1"] >= TAXA_1A_PROMOVER and not _duro(b):
                 escolha = (m, L, None, ["promovido: %s de primeira %d/%d com brief %d" % (

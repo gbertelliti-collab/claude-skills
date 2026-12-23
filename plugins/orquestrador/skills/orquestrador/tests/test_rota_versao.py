@@ -70,6 +70,18 @@ class TestRotaVersao(Base):
         self.grava("debug", "sonnet", "falhou", n=3, brief=3, versao=V56)
         self.confere(self.ficha_json("debug"), "opus", 3, "medium")
 
+    def test_falta_do_brief_nao_segura_a_promocao(self):
+        self.grava("edicao-mecanica", "haiku", "de_primeira", n=4, brief=3, versao=H55)
+        self.grava("edicao-mecanica", "haiku", "corrigido", n=2, brief=3, versao=H55, licao="faltou o caso vazio")
+        self.assertIn("promovido: haiku de primeira 4/4", self.ficha_json("edicao-mecanica")["motivo"])
+        # 3 julgadas ainda nao bastam, e erro do operario continua pesando
+        self.grava("teste", "haiku", "de_primeira", n=3, brief=3, versao=H55)
+        self.grava("teste", "haiku", "corrigido", brief=3, versao=H55, licao="faltou o caso vazio")
+        self.assertEqual(self.ficha_json("teste")["modelo"], "sonnet")
+        self.grava("texto", "haiku", "de_primeira", n=4, brief=3, versao=H55)
+        self.grava("texto", "haiku", "corrigido", n=2, brief=3, versao=H55, erros=["borda"], classes=["borda"])
+        self.assertEqual(self.ficha_json("texto")["modelo"], "sonnet")
+
     def test_modelo_sem_versao_nenhuma(self):
         self.velhas_falhas()
         self.confere(self.ficha_json("debug"), "opus", 3, "medium")

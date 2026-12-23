@@ -1168,6 +1168,178 @@ def cmd_reprovar(args):
         return 13
 
 
+# Completar registros antigos: versao do modelo, effort e custo saem do transcript do agente,
+# que o Claude Code apaga com uns 30 dias. Transcript mexido ha menos que isso pode estar no meio.
+COMPLETAR_ASSENTADO_S = 600
+
+
+def _tem_texto(v):
+    return isinstance(v, str) and bool(v)
+
+
+def _falta_completar(d):
+    """True se o registro ainda nao tem versao, effort ou custo_usd."""
+    return (not _tem_texto(d.get("versao")) or not _tem_texto(d.get("effort"))
+            or usd_do_registro(d) is None)
+
+
+def _mudancas_completar(d, a, m):
+    """Campos a gravar em d. a = analisar_agente(meta), m = medir_transcript(jsonl).
+    Decide sempre com o registro atual (relido na trava), nunca com a copia de antes."""
+    mud = {}
+    a = a if isinstance(a, dict) else {}
+    antigo = not _tem_texto(d.get("versao"))
+    if antigo and a.get("versao"):
+        mud["versao"] = a["versao"]
+    real = a.get("effort")
+    if real:
+        ef = d.get("effort")
+        if not _tem_texto(ef):
+            mud["effort"] = real
+        elif antigo and ef != real:
+            mud["effort_pedido"] = ef
+            mud["effort"] = real
+    if isinstance(m, dict):
+        v = m.get("custo_usd")
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0:
+            atual = usd_do_registro(d)
+            if atual is None or v > atual * 1.01:
+                mud["custo_usd"] = round(float(v), 4)
+    return mud
+
+
+def _indice_subagents():
+    """{sessao: [pastas subagents]} de todas as pastas de projeto, numa passada so."""
+    idx = {}
+    try:
+        with os.scandir(_long(p_projects())) as it:
+            projetos = [e.path for e in it if e.is_dir()]
+    except OSError:
+        return idx
+    for pj in projetos:
+        try:
+            with os.scandir(pj) as it:
+                for e in it:
+                    sub = os.path.join(e.path, "subagents")
+                    if e.is_dir() and os.path.isdir(sub):
+                        idx.setdefault(e.name, []).append(sub)
+        except OSError:
+            continue
+    return idx
+
+
+def _achar_jsonl(idx, sessao, agente):
+    """(jsonl, meta) do agente na sessao, ou (None, None) se o transcript nao esta no disco."""
+    if "/" in agente or "\\" in agente or agente in (".", ".."):
+        return None, None
+    for sub in idx.get(sessao, []):
+        jsonl = os.path.join(sub, agente + ".jsonl")
+        if os.path.isfile(jsonl):
+            return jsonl, os.path.join(sub, agente + ".meta.json")
+    return None, None
+
+
+def _finished(meta):
+    try:
+        return _ler_json(meta).get("finished") is True
+    except Exception:
+        return False
+
+
+def completar_registro(agora=None):
+    """Preenche versao, effort e custo_usd dos registros antigos, lendo o transcript do agente
+    enquanto ele existe no disco. So mexe no que falta ou no que o transcript corrigiu depois.
+    Devolve {com_agente, completados, ja_completos, sem_transcript, em_andamento}."""
+    cont = {"com_agente": 0, "completados": 0, "ja_completos": 0,
+            "sem_transcript": 0, "em_andamento": 0}
+    reg = p_registro()
+    if not os.path.exists(reg):
+        return cont
+    agora = time.time() if agora is None else agora
+    with io.open(reg, "r", encoding="utf-8-sig", newline="") as f:
+        linhas = _linhas_nl(f.read())
+    regs = []
+    for ln in linhas:
+        try:
+            d = json.loads(ln)
+        except Exception:
+            continue
+        if isinstance(d, dict) and all(_tem_texto(d.get(k)) for k in ("id", "agente", "sessao")):
+            regs.append(d)
+    cont["com_agente"] = len(regs)
+    idx = _indice_subagents()
+    pend = {}
+    for d in regs:
+        falta = _falta_completar(d)
+        jsonl, meta = _achar_jsonl(idx, d["sessao"], d["agente"])
+        mtime = None
+        if jsonl is not None:
+            try:
+                mtime = os.path.getmtime(jsonl)
+            except OSError:
+                mtime = None
+        if mtime is None:
+            cont["sem_transcript" if falta else "ja_completos"] += 1
+            continue
+        ts = _parse_ts(d["ts"]) if _tem_texto(d.get("ts")) else None
+        mexido_depois = ts is not None and mtime > ts.timestamp() + 60
+        if not falta and not mexido_depois:
+            cont["ja_completos"] += 1
+            continue
+        if agora - mtime < COMPLETAR_ASSENTADO_S and not _finished(meta):
+            cont["em_andamento"] += 1
+            continue
+        a = analisar_agente(meta)
+        m = medir_transcript(jsonl)
+        if not _mudancas_completar(d, a, m):
+            cont["ja_completos"] += 1
+            continue
+        pend[d["id"]] = (a, m)
+    if not pend:
+        return cont
+
+    def trabalho():
+        with io.open(reg, "r", encoding="utf-8-sig", newline="") as f:
+            linhas = _linhas_nl(f.read())
+        novas, feitos = [], 0
+        for ln in linhas:
+            try:
+                d = json.loads(ln)
+            except Exception:
+                d = None
+            if isinstance(d, dict) and _tem_texto(d.get("id")) and d["id"] in pend:
+                a, m = pend[d["id"]]
+                mud = _mudancas_completar(d, a, m)
+                if mud:
+                    d.update(mud)
+                    fim = ln[len(ln.rstrip("\r\n")):]
+                    ln = json.dumps(d, ensure_ascii=False) + fim
+                    feitos += 1
+            novas.append(ln)
+        if feitos:
+            shutil.copyfile(reg, reg + ".antes-de-completar")
+            _gravar_atomico(reg, "".join(novas))
+        return feitos
+
+    cont["completados"] = _com_trava(reg + ".trava", trabalho)
+    return cont
+
+
+def cmd_completar(args):
+    try:
+        r = completar_registro()
+    except (OSError, UnicodeError) as e:
+        print("erro: nao consegui completar o registro: %s. Nada foi alterado." % e, file=sys.stderr)
+        return 13
+    if args.json:
+        print(json.dumps(r, ensure_ascii=False))
+        return 0
+    print("completar: %d registros com agente; %d completados, %d ja completos, %d sem transcript, "
+          "%d em andamento" % (r["com_agente"], r["completados"], r["ja_completos"],
+                               r["sem_transcript"], r["em_andamento"]))
+    return 0
+
+
 def cmd_registrar(args):
     if args.brief < 1 or args.brief > 3:
         print("erro: --brief deve ser 1, 2 ou 3", file=sys.stderr)
@@ -2455,6 +2627,12 @@ def cmd_atualizar(args):
         print("aviso: ORQ_FICHA nao definida; ficha nao gravada (defina ORQ_FICHA com o caminho "
               "de um arquivo .md)", file=sys.stderr)
         return 0
+    try:
+        comp = completar_registro()
+        if comp["completados"] > 0:
+            print("completados: %d registros antigos com versao, esforco e custo" % comp["completados"])
+    except Exception as e:
+        print("aviso: nao consegui completar os registros antigos: %s" % e, file=sys.stderr)
     regs = ler_registro()
     bloco = gerar_bloco(regs)
     criado = False
@@ -2956,6 +3134,10 @@ def montar_parser():
     u.add_argument("--todas", action="store_true", help="todas as sessoes (padrao: sessao atual)")
     u.add_argument("--por-frente", action="store_true", help="1 linha por frente")
     u.set_defaults(fn=cmd_resumo)
+
+    cp = sub.add_parser("completar", help="preenche versao do modelo, esforco e custo nos registros antigos, lendo o transcript que ainda existe")
+    cp.add_argument("--json", action="store_true")
+    cp.set_defaults(fn=cmd_completar)
 
     a = sub.add_parser("atualizar", help="grava a nota da ficha")
     a.set_defaults(fn=cmd_atualizar)

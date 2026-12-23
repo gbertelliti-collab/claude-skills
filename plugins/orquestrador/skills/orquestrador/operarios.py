@@ -1812,19 +1812,60 @@ def avisos_par(regs, tipo, m):
     return out
 
 
-def faltou_par(regs, tipo, m):
-    """licoes distintas dos registros devolvidos por falta no brief (mais recente primeiro, max 2)."""
+def _nome_projeto(r):
+    p = r.get("projeto")
+    return p.strip() if isinstance(p, str) else ""
+
+
+def projeto_da_pasta(regs, pasta=None):
+    """Projeto do registro que bate com a raiz do git da pasta ou, se ela nao bate, com alguma
+    pasta subindo a partir da atual. None se nada bate."""
+    nomes = {}
+    for r in regs:
+        p = _nome_projeto(r)
+        if p:
+            nomes[p.lower()] = p
+    if not nomes:
+        return None
+    try:
+        atual = os.path.abspath(pasta or os.getcwd())
+    except OSError:
+        return None
+    subindo = [atual]
+    while os.path.dirname(subindo[-1]) != subindo[-1]:
+        subindo.append(os.path.dirname(subindo[-1]))
+    raiz = [d for d in subindo if os.path.exists(os.path.join(d, ".git"))][:1]
+    for d in raiz + subindo:
+        p = nomes.get(os.path.basename(d).lower())
+        if p:
+            return p
+    return None
+
+
+def _por_projeto(itens, projeto, maximo, max_outros):
+    """itens = [(registro, texto)]. Devolve [(prefixo, itens_do_grupo, quantos_mostrar)]."""
+    if not projeto:
+        return itens, maximo, lambda p: "(%s) " % p if p else ""
+    alvo = projeto.strip().lower()
+    dele = [it for it in itens if _nome_projeto(it[0]).lower() == alvo]
+    if dele:
+        return dele, maximo, lambda p: ""
+    return itens, max_outros, lambda p: "(%s) " % (p or "outro projeto")
+
+
+def faltou_par(regs, tipo, m, projeto=None):
+    """licoes distintas dos registros devolvidos por falta no brief (mais recente primeiro, max 2;
+    com projeto, as dele, ou 1 de outro projeto com o nome na frente)."""
+    itens = [(r, r["licao"].strip()) for r in _pares(regs, tipo, m) if _do_brief(r)]
+    itens, maximo, prefixo = _por_projeto(itens, projeto, 2, 1)
     vistos = set()
     out = []
-    for r in reversed(_pares(regs, tipo, m)):
-        if not _do_brief(r):
-            continue
-        l = r["licao"].strip()
+    for r, l in reversed(itens):
         if l.lower() in vistos:
             continue
         vistos.add(l.lower())
-        out.append(l)
-        if len(out) >= 2:
+        out.append(prefixo(_nome_projeto(r)) + l)
+        if len(out) >= maximo:
             break
     return out
 
@@ -1862,23 +1903,54 @@ def avisos_rota(regs, tipo, m):
     return out
 
 
-def licoes_par(regs, tipo, m):
+def licoes_par(regs, tipo, m, projeto=None):
+    itens = [(r, r["licao"].strip()) for r in _pares(regs, tipo, m)
+             if r["resultado"] in ("de_primeira", "corrigido") and not _do_brief(r)
+             and r["licao"].strip()]
+    itens, maximo, prefixo = _por_projeto(itens, projeto, 3, 2)
     grupos = {}
-    for i, r in enumerate(_pares(regs, tipo, m)):
-        if r["resultado"] not in ("de_primeira", "corrigido"):
-            continue
-        if _do_brief(r):
-            continue
-        l = r["licao"].strip()
-        if not l:
-            continue
-        k = l.lower()
-        g = grupos.setdefault(k, {"n": 0, "i": 0, "txt": l})
+    for i, (r, l) in enumerate(itens):
+        g = grupos.setdefault(l.lower(), {"n": 0})
         g["n"] += 1
         g["i"] = i
         g["txt"] = l
-    ordem = sorted(grupos.values(), key=lambda g: (-g["n"], -g["i"]))[:3]
-    return [("%s (%dx)" % (g["txt"], g["n"])) if g["n"] > 1 else g["txt"] for g in ordem]
+        g["proj"] = _nome_projeto(r)
+    ordem = sorted(grupos.values(), key=lambda g: (-g["n"], -g["i"]))[:maximo]
+    return [prefixo(g["proj"])
+            + (("%s (%dx)" % (g["txt"], g["n"])) if g["n"] > 1 else g["txt"]) for g in ordem]
+
+
+def esforcos_par(regs, tipo, m):
+    """Acerto e custo por (versao, effort) do par; so grupos com 2 ou mais registros, max 4."""
+    grupos = {}
+    par = [r for r in regs if r["tipo"] == tipo and r["modelo"] == m
+           and r["resultado"] != "anulado"][-JANELA_GERAL:]
+    for r in par:
+        ef = r.get("effort")
+        if ef in EFFORTS:
+            grupos.setdefault((num_versao(r.get("versao")), ef), []).append(r)
+
+    def ordem(kv):
+        (v, ef), rs = kv
+        return (v is None, tuple(-x for x in v) if v else (), -len(rs), EFFORTS.index(ef))
+
+    out = []
+    for (v, ef), rs in sorted([kv for kv in grupos.items() if len(kv[1]) >= 2], key=ordem)[:4]:
+        usd = [u for u in (usd_do_registro(r) for r in rs) if u is not None]
+        conf = []
+        if tipo == "revisao":
+            conf = [r["confirmados"] for r in rs
+                    if all(isinstance(r.get(k), int) and not isinstance(r.get(k), bool)
+                           for k in ("achados", "confirmados"))]
+        out.append({
+            "versao": "%d.%d" % v if v else "?",
+            "effort": ef,
+            "n": len(rs),
+            "de_primeira": len([r for r in rs if r["resultado"] == "de_primeira"]),
+            "usd_med": statistics.median(usd) if usd else None,
+            "conf_por_rev": sum(conf) / float(len(conf)) if conf else None,
+        })
+    return out
 
 
 def _stats_tipo(regs, tipo):
@@ -1907,7 +1979,7 @@ def _stats_tipo(regs, tipo):
     return out
 
 
-def rota_tipo(regs, tipo, agora=None):
+def rota_tipo(regs, tipo, agora=None, projeto=None):
     agora = agora or datetime.now().astimezone()
     d, b0 = PADRAO[tipo]
     idx = ESCADA.index(d)
@@ -2013,17 +2085,19 @@ def rota_tipo(regs, tipo, agora=None):
         "experimento": experimento,
         "regra": REGRA_TIPO.get(tipo),
         "avisos": avisos_rota(regs, tipo, modelo),
-        "licoes": licoes_par(regs, tipo, modelo),
-        "faltou": faltou_par(regs, tipo, modelo),
+        "licoes": licoes_par(regs, tipo, modelo, projeto),
+        "faltou": faltou_par(regs, tipo, modelo, projeto),
         "do_brief": [len([r for r in _pares(regs, tipo, modelo) if _do_brief(r)]),
                      len(_pares(regs, tipo, modelo))],
         "exemplo": ex if os.path.exists(ex) else None,
         "stats": _stats_tipo(regs, tipo),
+        "esforcos": esforcos_par(regs, tipo, modelo),
+        "tamanho": tamanho_tipo(regs, tipo) if tipo in TIPOS_ESCRITA else None,
     }
 
 
-def todas_rotas(regs, tipo=None):
-    return [rota_tipo(regs, t) for t in ([tipo] if tipo else TIPOS)]
+def todas_rotas(regs, tipo=None, projeto=None):
+    return [rota_tipo(regs, t, projeto=projeto) for t in ([tipo] if tipo else TIPOS)]
 
 
 def _fmt_stats(stats):
@@ -2044,30 +2118,25 @@ def _fmt_stats(stats):
     return " | ".join(partes)
 
 
-def tamanho_geral(regs):
-    """de_primeira da escrita pequena x grande, pelas respostas ate a 1a entrega."""
-    lista = []
-    for r in regs:
-        v = r.get("respostas_1a")
-        if (r["tipo"] in TIPOS_ESCRITA and r["resultado"] != "anulado"
-                and isinstance(v, int) and not isinstance(v, bool)):
-            lista.append(r)
-    lista = lista[-JANELA_TAMANHO:]
-    peq = [r for r in lista if r["respostas_1a"] < GRANDE_RESPOSTAS]
-    gra = [r for r in lista if r["respostas_1a"] >= GRANDE_RESPOSTAS]
-    if len(peq) < TAMANHO_MIN_N or len(gra) < TAMANHO_MIN_N:
+def texto_tamanho_tipo(t):
+    """Texto do tamanho de um tipo, so quando a diferenca pesa; senao None."""
+    if not t or not t["pesa"]:
         return None
-    dp = len([r for r in peq if r["resultado"] == "de_primeira"])
-    dg = len([r for r in gra if r["resultado"] == "de_primeira"])
-    if dp / float(len(peq)) - dg / float(len(gra)) >= TAMANHO_DIF - 1e-9:
-        return {"corte": GRANDE_RESPOSTAS, "peq": [dp, len(peq)], "gra": [dg, len(gra)]}
-    return None
-
-
-def texto_tamanho(t):
-    return ("tamanho: escrita que o operario fecha em menos de %d respostas passa de primeira "
-            "%d/%d; com %d ou mais, %d/%d -> um objetivo por tarefa; a que nao cabe vira duas" % (
+    return ("tamanho: menos de %d respostas passa de primeira %d/%d; com %d ou mais, %d/%d "
+            "-> um objetivo por tarefa" % (
                 t["corte"], t["peq"][0], t["peq"][1], t["corte"], t["gra"][0], t["gra"][1]))
+
+
+def _fmt_esforcos(esforcos):
+    partes = []
+    for e in esforcos:
+        t = "%s %s %d/%d" % (e["versao"], e["effort"], e["de_primeira"], e["n"])
+        if e["usd_med"] is not None:
+            t += " ~" + fmt_usd(e["usd_med"])
+        if e["conf_por_rev"] is not None:
+            t += (" %.1f confirmados/revisao" % e["conf_por_rev"]).replace(".", ",")
+        partes.append(t)
+    return " | ".join(partes)
 
 
 def texto_rota(r):
@@ -2082,6 +2151,9 @@ def texto_rota(r):
         L.append("  regra: " + r["regra"])
     for a in r["avisos"]:
         L.append("  " + a)
+    tam = texto_tamanho_tipo(r["tamanho"])
+    if tam:
+        L.append("  " + tam)
     if r["do_brief"][0] >= 2:
         L.append("  brief: %d das ultimas %d entregas voltaram por falta no brief "
                  "(nao conta contra o modelo)" % (r["do_brief"][0], r["do_brief"][1]))
@@ -2095,6 +2167,8 @@ def texto_rota(r):
             e["modelo"], e["brief"], e["motivo"], e["feitos"], e["meta"]))
         for a in e.get("avisos", []):
             L.append("    " + a)
+    if r["esforcos"]:
+        L.append("  esforco: " + _fmt_esforcos(r["esforcos"]))
     if r["exemplo"]:
         L.append("  exemplo: " + r["exemplo"])
     if r["stats"]:
@@ -2104,13 +2178,13 @@ def texto_rota(r):
 
 def cmd_ficha(args):
     regs = ler_registro()
-    rotas = todas_rotas(regs, args.tipo)
+    projeto = (args.projeto or "").strip() or projeto_da_pasta(regs)
+    rotas = todas_rotas(regs, args.tipo, projeto)
     if args.json:
         print(json.dumps(rotas, ensure_ascii=False, indent=2))
     else:
-        t = tamanho_geral(regs)
-        if t is not None and (args.tipo is None or args.tipo in TIPOS_ESCRITA):
-            print(texto_tamanho(t))
+        if projeto:
+            print("projeto: %s (licoes dele primeiro)" % projeto)
         for r in rotas:
             for l in texto_rota(r):
                 print(l)
@@ -2172,6 +2246,26 @@ def cmd_resumo(args):
     if somas:
         partes.append("saida: " + PONTO.join(
             "%s %s" % (m, _fmt_mi(somas[m])) for m in MODELOS if m in somas))
+    custos = {}
+    sem_custo = 0
+    for r in validos:
+        u = usd_do_registro(r)
+        if u is None:
+            sem_custo += 1
+        else:
+            custos[r["modelo"]] = custos.get(r["modelo"], 0.0) + u
+    if custos:
+        det = PONTO.join("%s %s" % (m, fmt_usd(custos[m])) for m in MODELOS if m in custos)
+        if sem_custo:
+            det += ", %d sem custo" % sem_custo
+        partes.append("custo: %s (%s)" % (fmt_usd(sum(custos.values())), det))
+    caros = [r for r in validos if r.get("effort") in EFFORT_CARO]
+    if caros:
+        usd = [u for u in (usd_do_registro(r) for r in caros) if u is not None]
+        t = "esforco caro: %d de %d em %s" % (len(caros), len(validos), "/".join(EFFORT_CARO))
+        if usd:
+            t += ", " + fmt_usd(sum(usd))
+        partes.append(t)
     partes.append("haiku fez %d de %d" % (
         len([r for r in validos if r["modelo"] == "haiku"]), len(validos)))
     forte = [r for r in validos if r["modelo"] in ("opus", "fable") and r["tipo"] in TIPOS_ESCRITA]
@@ -2253,10 +2347,6 @@ def gerar_bloco(regs):
     L = []
     L.append("Gerado em %s - %d registros." % (agora, len(regs)))
     L.append("")
-    tam = tamanho_geral(regs)
-    if tam is not None:
-        L.append(texto_tamanho(tam))
-        L.append("")
     L.append("| tipo | rota atual | haiku (de primeira/n) | sonnet (de primeira/n) | opus (de primeira/n) | avisos |")
     L.append("|---|---|---|---|---|---|")
     for r in rotas:
@@ -2266,7 +2356,9 @@ def gerar_bloco(regs):
             rota = "%s b%d" % (r["modelo"], r["brief"])
             if r["effort"]:
                 rota += " %s" % r["effort"]
-        av = _limpar("; ".join((["regra: " + r["regra"]] if r.get("regra") else []) + r["avisos"])) or "-"
+        tam = texto_tamanho_tipo(r["tamanho"])
+        av = _limpar("; ".join((["regra: " + r["regra"]] if r.get("regra") else []) + r["avisos"]
+                               + ([tam] if tam else []))) or "-"
         L.append("| %s | %s | %s | %s | %s | %s |" % (
             r["tipo"], _limpar(rota), _limpar(_cel(r["stats"], "haiku")),
             _limpar(_cel(r["stats"], "sonnet")), _limpar(_cel(r["stats"], "opus")), av))
@@ -3141,6 +3233,7 @@ def montar_parser():
                                      "aparece nas stats, mas nao entra na rota)")
     f.add_argument("--tipo", choices=TIPOS)
     f.add_argument("--json", action="store_true")
+    f.add_argument("--projeto", help="licoes deste projeto primeiro (padrao: deduzido da pasta atual)")
     f.set_defaults(fn=cmd_ficha)
 
     c = sub.add_parser("conferir", help="confere qual modelo cada subagente rodou")

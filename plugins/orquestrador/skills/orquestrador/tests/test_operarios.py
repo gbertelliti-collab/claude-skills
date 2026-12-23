@@ -2121,20 +2121,23 @@ class TestFichaUsoReal(Base):
         return [{"tipo": tipo, "resultado": resultado, "respostas_1a": resp} for _ in range(n)]
 
     def test_c_tabela(self):
-        f = operarios.tamanho_geral
+        f = lambda regs: operarios.tamanho_tipo(regs, self.T)
         regs = (self._regs(self.T, "de_primeira", 10, 7) + self._regs(self.T, "corrigido", 10, 1)
                 + self._regs(self.T, "de_primeira", 40, 3) + self._regs(self.T, "corrigido", 40, 5))
         t = f(regs)
-        self.assertEqual(t, {"corte": 30, "peq": [7, 8], "gra": [3, 8]})
+        self.assertEqual(t, {"corte": 30, "peq": [7, 8], "gra": [3, 8], "pesa": True})
         self.assertIn("menos de 30 respostas passa de primeira 7/8; com 30 ou mais, 3/8",
-                      operarios.texto_tamanho(t))
+                      operarios.texto_tamanho_tipo(t))
+        self.assertFalse(f(self._regs(self.T, "corrigido", 10, 8)
+                           + self._regs(self.T, "corrigido", 40, 8))["pesa"])
         self.assertIsNone(f(self._regs(self.T, "corrigido", 10, 8) + self._regs(self.T, "corrigido", 40, 7)))
         regs = (self._regs(self.T, "de_primeira", 10, 6) + self._regs(self.T, "corrigido", 10, 2)
                 + self._regs(self.T, "de_primeira", 40, 5) + self._regs(self.T, "corrigido", 40, 3))
-        self.assertIsNone(f(regs))
+        self.assertFalse(f(regs)["pesa"])
+        self.assertIsNone(operarios.texto_tamanho_tipo(f(regs)))
 
     def test_c_registros_que_nao_entram(self):
-        f = operarios.tamanho_geral
+        f = lambda regs: operarios.tamanho_tipo(regs, self.T)
         regs = (self._regs(self.T, "de_primeira", 10, 8) + self._regs(self.T, "corrigido", 40, 8))
         self.assertIsNotNone(f(regs))
         ruido = (self._regs(self.T, "corrigido", None, 20) + self._regs(self.T, "corrigido", True, 20)
@@ -2151,16 +2154,18 @@ class TestFichaUsoReal(Base):
         self.grava(self.T, "sonnet", "de_primeira", n=3, respostas_1a=40)
         self.grava(self.T, "sonnet", "corrigido", n=5, respostas_1a=40, erros=["x"])
         p = self.run_op("ficha")
-        self.assertTrue(p.stdout.startswith("tamanho: escrita que o operario fecha em menos de 30"))
+        self.assertFalse(p.stdout.startswith("tamanho:"))
+        self.assertEqual(p.stdout.count("  tamanho: menos de 30 respostas"), 1)
         p = self.run_op("ficha", "--tipo", self.T)
-        self.assertTrue(p.stdout.startswith("tamanho:"))
+        self.assertIn("\n  tamanho: menos de 30 respostas", p.stdout)
         p = self.run_op("ficha", "--tipo", "busca")
         self.assertNotIn("tamanho:", p.stdout)
         p = self.run_op("ficha", "--json")
         self.assertIsInstance(json.loads(p.stdout), list)
         self.run_op("atualizar")
         t = self.le(self.ficha)
-        self.assertRegex(t, r"registros\.\n\ntamanho: .*\n\n\| tipo")
+        self.assertRegex(t, r"\| edicao-logica \|[^\n]*tamanho: menos de 30 respostas")
+        self.assertNotRegex(t, r"\ntamanho:")
 
     # ---- passo 5 (D)
     def test_d_placar(self):

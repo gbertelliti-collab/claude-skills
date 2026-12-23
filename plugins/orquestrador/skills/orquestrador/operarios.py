@@ -58,6 +58,12 @@ CLASSES_ERRO = {
 }
 _NOMES_CLASSE = list(CLASSES_ERRO)
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
+# Esforco (effort) de cada operario. Agente aberto sem effort herda o de quem o abriu ou, se e do mesmo
+# modelo da sessao, o nivel da sessao: em uso real, 73% do custo dos operarios foi modelo maior em xhigh/max
+# que ninguem pediu. Por isso a rota traz sempre um effort, e acima de high nunca sai daqui.
+EFFORT_MODELO = {"haiku": "medium", "sonnet": "medium", "opus": "medium", "fable": "high"}
+EFFORT_JUIZO = {"design", "coordenacao", "revisao"}   # sem checagem executavel que pegue o erro
+EFFORT_CARO = ("xhigh", "max")
 ESCADA = ["haiku", "sonnet", "opus"]   # roteamento; "chefe" e so o destino final
 ALIASES = ["haiku", "sonnet", "opus", "fable"]
 
@@ -205,6 +211,133 @@ def _limpar(s):
         if s == antes:
             break
     return s
+
+
+# ----------------------------------------------------------------------------
+# Esforco, versao do modelo, custo e brief em arquivo (usados por mais de um comando)
+# ----------------------------------------------------------------------------
+def effort_padrao(tipo, modelo):
+    """Esforco com que a rota sai quando o registro nao pede outro. None pro chefe."""
+    if modelo == "opus" and tipo in EFFORT_JUIZO:
+        return "high"
+    return EFFORT_MODELO.get(modelo)
+
+
+def num_versao(versao):
+    """(5, 6) de "claude-opus-5-6-20261221"; None se nao da pra ler."""
+    m = re.search(r"-(\d{1,2})(?:-(\d{1,2}))?(?!\d)", versao if isinstance(versao, str) else "")
+    return (int(m.group(1)), int(m.group(2) or 0)) if m else None
+
+
+def versao_curta(versao):
+    v = num_versao(versao)
+    return "%d.%d" % v if v else "?"
+
+
+_CUSTO = None
+
+
+def _mod_custo():
+    """custo.py desta pasta, com a tabela de ORQ_PRECOS aplicada. None se nao carregar."""
+    global _CUSTO
+    if _CUSTO is None:
+        try:
+            pasta = os.path.dirname(os.path.abspath(__file__))
+            if pasta not in sys.path:
+                sys.path.insert(0, pasta)
+            import custo
+            extra = os.environ.get("ORQ_PRECOS")
+            if extra:
+                novos, erro = custo.carregar_precos(extra)
+                if not erro:
+                    custo.PRECO.update(novos)
+            _CUSTO = custo
+        except Exception:
+            _CUSTO = False
+    return _CUSTO or None
+
+
+def medir_transcript(jsonl):
+    """{"custo_usd", "modelo", "effort", "estimado", "respostas"} de um transcript, ou None."""
+    c = _mod_custo()
+    if c is None:
+        return None
+    try:
+        return c.resumo_transcript(jsonl)
+    except Exception:
+        return None
+
+
+def usd_do_registro(r):
+    """custo_usd gravado no registro, ou None (registro antigo, campo torto)."""
+    v = r.get("custo_usd")
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0 or v != v:
+        return None
+    return float(v)
+
+
+def fmt_usd(v):
+    if 0 < v < 0.01:
+        return "< US$ 0,01"
+    return ("US$ %.0f" % v) if v >= 100 else ("US$ %.2f" % v).replace(".", ",")
+
+
+def versao_atual(regs, modelo):
+    """(x, y) da versao mais nova que o registro viu deste modelo; None se nenhum registro diz."""
+    vs = [num_versao(r.get("versao")) for r in regs if r["modelo"] == modelo]
+    vs = [v for v in vs if v]
+    return max(vs) if vs else None
+
+
+def tamanho_tipo(regs, tipo):
+    """de_primeira da tarefa pequena x grande DENTRO do tipo: {"corte", "peq": [ok, n], "gra": [ok, n],
+    "pesa": bool}. None sem TAMANHO_MIN_N tarefas medidas de cada lado."""
+    lista = [r for r in regs if r["tipo"] == tipo and r["resultado"] != "anulado"
+             and isinstance(r.get("respostas_1a"), int) and not isinstance(r.get("respostas_1a"), bool)]
+    lista = lista[-JANELA_TAMANHO:]
+    peq = [r for r in lista if r["respostas_1a"] < GRANDE_RESPOSTAS]
+    gra = [r for r in lista if r["respostas_1a"] >= GRANDE_RESPOSTAS]
+    if len(peq) < TAMANHO_MIN_N or len(gra) < TAMANHO_MIN_N:
+        return None
+    dp = len([r for r in peq if r["resultado"] == "de_primeira"])
+    dg = len([r for r in gra if r["resultado"] == "de_primeira"])
+    return {"corte": GRANDE_RESPOSTAS, "peq": [dp, len(peq)], "gra": [dg, len(gra)],
+            "pesa": dp / float(len(peq)) - dg / float(len(gra)) >= TAMANHO_DIF - 1e-9}
+
+
+_RE_ARQ_BRIEF = re.compile(r"(?:[A-Za-z]:[\\/]|~[\\/]|\.{0,2}/)?[^\s\"'`<>|*?()\[\]{},;]+\.(?:md|txt)\b", re.I)
+_NAO_E_BRIEF = {"skill.md", "claude.md", "agents.md", "readme.md", "modo-god.md", "fundamentos.md"}
+MAX_ARQ_BRIEF = 3
+MAX_BYTES_BRIEF = 200 * 1024
+
+
+def arquivos_citados(texto, pasta=None):
+    """[(caminho, conteudo)] dos arquivos .md/.txt citados num prompt e que existem (ate 3): o brief pode
+    morar num arquivo e o prompt so apontar pra ele."""
+    out, vistos = [], set()
+    for m in _RE_ARQ_BRIEF.finditer(texto or ""):
+        c = m.group(0)
+        if os.path.basename(c.replace("\\", "/")).lower() in _NAO_E_BRIEF:
+            continue
+        p = os.path.expanduser(c)
+        g = re.match(r"^/([A-Za-z])/(.*)$", p)
+        if os.name == "nt" and g:   # caminho do Git Bash
+            p = g.group(1) + ":/" + g.group(2)
+        if not os.path.isabs(p):
+            p = os.path.join(pasta or os.getcwd(), p)
+        k = os.path.normcase(os.path.abspath(p))
+        if k in vistos:
+            continue
+        vistos.add(k)
+        try:
+            if os.path.isfile(p) and os.path.getsize(p) <= MAX_BYTES_BRIEF:
+                with io.open(p, "r", encoding="utf-8-sig", errors="replace") as f:
+                    out.append((p, f.read()))
+        except OSError:
+            continue
+        if len(out) >= MAX_ARQ_BRIEF:
+            break
+    return out
 
 
 # ----------------------------------------------------------------------------
@@ -398,6 +531,7 @@ def analisar_agente(meta_path):
         pedido = str(pedido)
     jsonl = meta_path[:-len(".meta.json")] + ".jsonl"
     reais = {}
+    efforts = {}
     # varias linhas "assistant" por resposta (1 por bloco, mesmo message.id e mesma usage):
     # agrupa por id e fica com a usage de maior output_tokens (empate: a primeira)
     resp = {}
@@ -438,6 +572,9 @@ def analisar_agente(meta_path):
                      + _int0(u.get("cache_creation_input_tokens")))
                 mid = msg.get("id")
                 chave = mid if isinstance(mid, str) and mid else "__linha_%d" % n
+                ef = d.get("effort")
+                if ef in EFFORTS and mod != "<synthetic>":
+                    efforts.setdefault(ef, set()).add(chave)
                 if novas < 2:
                     chaves_1a.add(chave)
                 atual = resp.get(chave)
@@ -487,6 +624,9 @@ def analisar_agente(meta_path):
         "tipo": tipo,
         "pedido": pedido,
         "reais": reais,
+        "versao": max(reais, key=lambda k: reais[k]) if reais else None,
+        "effort": max(efforts, key=lambda k: len(efforts[k])) if efforts else None,
+        "effort_pedido": meta.get("effort") if meta.get("effort") in EFFORTS else None,
         "tokens_saida": saida,
         "respostas": len(resp),
         "respostas_1a": len(chaves_1a) if novas >= 2 else len(resp),

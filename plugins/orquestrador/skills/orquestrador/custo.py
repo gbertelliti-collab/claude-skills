@@ -15,17 +15,20 @@ So le numeros e o campo description do meta; nao copia conversa.
 import argparse
 import json
 import os
+import re
 import sys
 
 # Precos em US$ por milhao de tokens (entrada base e saida) + multiplicador da leitura de cache sobre a entrada.
-# Fonte: https://platform.claude.com/docs/en/about-claude/pricing.md (tabela linhas 17-42, notas 1 e 2; multiplicadores linhas 147-167), lida em 2026-11-16; confira os precos atuais antes de usar os numeros.
-# Escrita de cache: 5 min = 1,25x a entrada, 1 h = 2x (mesma pagina, linhas 147-151).
+# Fonte: https://platform.claude.com/docs/en/about-claude/pricing.md (tabela, notas 1 e 2; multiplicadores), lida em 2026-12-22; confira os precos atuais antes de usar os numeros.
+# Escrita de cache: 5 min = 1,25x a entrada, 1 h = 2x (mesma pagina).
 PRECO = {
     "claude-haiku-5-5":  {"entrada": 0.10, "saida": 0.50, "leitura": 0.10, "acima_100k": {"entrada": 0.50, "saida": 2.50}},
     "claude-haiku-4-5":  {"entrada": 1.0,  "saida": 5.0,  "leitura": 0.10},
+    "claude-sonnet-5-6": {"entrada": 2.0,  "saida": 10.0, "leitura": 0.05},
     "claude-sonnet-5-5": {"entrada": 2.0,  "saida": 10.0, "leitura": 0.05},
     "claude-sonnet-5":   {"entrada": 2.0,  "saida": 10.0, "leitura": 0.10},
     "claude-sonnet-4-6": {"entrada": 3.0,  "saida": 15.0, "leitura": 0.10},
+    "claude-opus-5-6":   {"entrada": 4.0,  "saida": 20.0, "leitura": 0.05},
     "claude-opus-5-5":   {"entrada": 4.0,  "saida": 20.0, "leitura": 0.05},
     "claude-opus-5":     {"entrada": 5.0,  "saida": 25.0, "leitura": 0.10},
     "claude-opus-4-8":   {"entrada": 5.0,  "saida": 25.0, "leitura": 0.10},
@@ -33,7 +36,7 @@ PRECO = {
     "claude-fable-5-1":  {"entrada": 10.0, "saida": 50.0, "leitura": 0.025},
     "claude-fable-5":    {"entrada": 10.0, "saida": 50.0, "leitura": 0.10},
 }
-PRECO_LIDO_EM = "2026-11-16"
+PRECO_LIDO_EM = "2026-12-22"
 
 
 def _num(v, minimo_exclusivo):
@@ -83,8 +86,8 @@ def carregar_precos(caminho):
     return out, None
 
 
-PADRAO_DA_FAMILIA = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5", "fable": "claude-fable-5-2"}
-CHAVE_FALLBACK = "claude-sonnet-5-5"   # familia desconhecida
+PADRAO_DA_FAMILIA = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-6", "opus": "claude-opus-5-6", "fable": "claude-fable-5-2"}
+CHAVE_FALLBACK = "claude-sonnet-5-6"   # familia desconhecida
 UNIDADE = "claude-haiku-5-5"           # custo = tokens de entrada equivalentes do Haiku 5.5 (US$ 0,10/MTok)
 LIMITE_FAIXA = 100000                  # "acima_100k" vale quando o contexto da resposta passa disto
 MULT_ESCRITA_5M = 1.25
@@ -111,10 +114,24 @@ def familia(modelo):
     return "outro"
 
 
+_RE_VERSAO_MENOR = re.compile(r"^-\d{1,2}(?!\d)")
+
+
+def _casa(chave, m):
+    """A chave vale pro modelo se e prefixo dele e o resto nao e outra versao: claude-opus-5 nao e
+    preco de claude-opus-5-7. Chave sem numero no fim (claude-opus) continua valendo pra familia toda."""
+    if not m.startswith(chave):
+        return False
+    return not (chave[-1:].isdigit() and _RE_VERSAO_MENOR.match(m[len(chave):]))
+
+
 def chave_preco(modelo):
     """(chave de PRECO, estimado). Maior chave que e prefixo do modelo; senao padrao da familia (estimado)."""
     m = (modelo or "").lower()
-    achadas = [k for k in PRECO if m.startswith(k)]
+    i = m.find("claude-")
+    if i > 0:
+        m = m[i:]
+    achadas = [k for k in PRECO if _casa(k, m)]
     if achadas:
         return max(achadas, key=len), False
     fam = familia(m)
@@ -189,12 +206,17 @@ def ler_agente(caminho_jsonl, chefe=False):
                 "cw1h": cw1h,
                 "out": out,
                 "model": m.get("model") or "",
+                "effort": o.get("effort") if isinstance(o.get("effort"), str) and o.get("effort") else None,
             }
             if mid not in por_id:
                 ordem.append(mid)
                 por_id[mid] = resp
             elif out > por_id[mid]["out"]:
+                if resp["effort"] is None:
+                    resp["effort"] = por_id[mid]["effort"]
                 por_id[mid] = resp
+            elif resp["effort"] and not por_id[mid]["effort"]:
+                por_id[mid]["effort"] = resp["effort"]
     return {"respostas": [por_id[i] for i in ordem]}
 
 
@@ -262,9 +284,14 @@ def _linha(sessao, arquivo, desc, papel, nivel, resp):
         for k in tot:
             tot[k] += c[k]
     ctxs = [r["in"] + r["cr"] + r["cw5"] + r["cw1h"] for r in resp]
+    efs = {}
+    for r in resp:
+        if r.get("effort"):
+            efs[r["effort"]] = efs.get(r["effort"], 0) + 1
+    effort = max(efs, key=lambda k: efs[k]) if efs else None
     return {
         "sessao": sessao, "arquivo": arquivo, "descricao": (desc or "")[:60], "papel": papel, "nivel": nivel,
-        "modelo": modelo, "familia": fam, "estimado": est, "respostas": len(resp),
+        "modelo": modelo, "familia": fam, "estimado": est, "effort": effort, "respostas": len(resp),
         "ctx_1a": ctxs[0], "ctx_max": max(ctxs), "entrada": ent, "leitura_cache": leit,
         "escrita_cache": c5 + c1, "escrita_cache_1h": c1, "saida": sai,
         "custo": tot["custo"], "custo_usd": tot["custo_usd"],
@@ -349,6 +376,19 @@ def coletar(sessoes, projects):
     return agentes, sem_transcript
 
 
+def resumo_transcript(caminho_jsonl, chefe=False):
+    """Custo em US$ (preco de tabela), modelo e effort de UM transcript. None se nao ha resposta."""
+    try:
+        resp = ler_agente(caminho_jsonl, chefe=chefe)["respostas"]
+    except OSError:
+        return None
+    if not resp:
+        return None
+    l = _linha("", caminho_jsonl, "", "", 0, resp)
+    return {"custo_usd": l["custo_usd"], "modelo": l["modelo"], "effort": l["effort"],
+            "estimado": l["estimado"], "respostas": l["respostas"]}
+
+
 def _pct(x, tot):
     return (100.0 * x / tot) if tot else 0.0
 
@@ -423,6 +463,19 @@ def agregar(agentes, sessoes, sem_transcript, top_n):
         d["pct"] = _pct(d["custo"], total)
     res["por_nivel"] = pn
 
+    pe = {}
+    for a in agentes:
+        quem = "chefe" if a["nivel"] == 0 else "agentes"
+        d = pe.setdefault((quem, a["familia"], a["effort"] or "-"),
+                          {"agentes": 0, "respostas": 0, "custo": 0.0, "custo_usd": 0.0})
+        d["agentes"] += 1; d["respostas"] += a["respostas"]; d["custo"] += a["custo"]; d["custo_usd"] += a["custo_usd"]
+    por_esforco = []
+    for (quem, fam, ef), d in pe.items():
+        por_esforco.append({"quem": quem, "familia": fam, "effort": ef, "agentes": d["agentes"],
+                            "respostas": d["respostas"], "custo": d["custo"], "custo_usd": d["custo_usd"],
+                            "pct": _pct(d["custo"], total), "usd_por_agente": d["custo_usd"] / d["agentes"]})
+    res["por_esforco"] = sorted(por_esforco, key=lambda x: -x["custo"])
+
     res["top"] = [{"descricao": a["descricao"], "papel": a["papel"], "modelo": a["modelo"],
                    "respostas": a["respostas"], "custo": a["custo"], "pct": _pct(a["custo"], total)}
                   for a in sorted(agentes, key=lambda x: -x["custo"])[:top_n]]
@@ -476,6 +529,9 @@ def imprimir(res):
     _tabela("POR PAPEL", ["papel", "agentes", "respostas", "custo", "pct", "resp_media", "ctx_1a_med", "ctx_max_med"],
             [[k, _n(v["agentes"]), _n(v["respostas"]), _n(v["custo"]), _p(v["pct"]), _n(v["respostas_media"]),
               _n(v["ctx_1a_media"]), _n(v["ctx_max_media"])] for k, v in res["por_papel"].items()])
+    _tabela("POR ESFORCO", ["quem", "agentes", "respostas", "custo", "pct", "US$/agente"],
+            [["%s %s %s" % (v["quem"], v["familia"], v["effort"]), _n(v["agentes"]), _n(v["respostas"]),
+              _n(v["custo"]), _p(v["pct"]), "%.2f" % v["usd_por_agente"]] for v in res["por_esforco"]])
     _tabela("POR NIVEL", ["nivel", "agentes", "respostas", "custo", "pct"],
             [[k, _n(v["agentes"]), _n(v["respostas"]), _n(v["custo"]), _p(v["pct"])] for k, v in res["por_nivel"].items()])
     _tabela("TOP", ["descricao", "papel", "modelo", "respostas", "custo", "pct"],

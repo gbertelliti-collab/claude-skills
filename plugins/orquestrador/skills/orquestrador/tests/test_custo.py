@@ -15,13 +15,15 @@ import custo  # noqa: E402
 SID = "sessao-ficticia-0001"
 
 
-def linha(mid, out=100, model="claude-haiku-4-5", inp=0, cr=0, cw=0, cc=None, side=False):
+def linha(mid, out=100, model="claude-haiku-4-5", inp=0, cr=0, cw=0, cc=None, side=False, effort=None):
     u = {"input_tokens": inp, "cache_read_input_tokens": cr, "cache_creation_input_tokens": cw, "output_tokens": out}
     if cc is not None:
         u["cache_creation"] = cc
     o = {"type": "assistant", "message": {"id": mid, "model": model, "usage": u}}
     if side:
         o["isSidechain"] = True
+    if effort is not None:
+        o["effort"] = effort
     return o
 
 
@@ -264,6 +266,45 @@ class TestCusto(Base):
         self.assertEqual(d["por_papel"]["outros"]["agentes"], 0)
 
 
+class TestEsforcoEVersao(Base):
+    def test_versao_nova_nao_usa_preco_antigo(self):
+        self.assertEqual(custo.chave_preco("claude-opus-5-6"), ("claude-opus-5-6", False))
+        self.assertEqual(custo.chave_preco("claude-sonnet-5-6-20261221"), ("claude-sonnet-5-6", False))
+        self.assertEqual(custo.chave_preco("claude-opus-5-7"), ("claude-opus-5-6", True))
+        self.assertEqual(custo.chave_preco("claude-sonnet-5-9"), ("claude-sonnet-5-6", True))
+        self.assertEqual(custo.chave_preco("claude-opus-5"), ("claude-opus-5", False))
+        self.assertEqual(custo.chave_preco("claude-opus-5-20260801"), ("claude-opus-5", False))
+        self.assertEqual(custo.chave_preco("us.anthropic.claude-opus-5-6-v1:0"), ("claude-opus-5-6", False))
+        self.assertEqual(custo.chave_preco("claude-opus-4-8"), ("claude-opus-4-8", False))
+
+    def test_effort_mais_comum(self):
+        self.agente([linha("m1", effort="xhigh"), linha("m2", effort="xhigh"), linha("m3", effort="high")])
+        d = self.js("--sessao", SID)
+        self.assertEqual(d["agentes"][0]["effort"], "xhigh")
+
+    def test_sem_effort(self):
+        self.agente([linha("m1")])
+        d = self.js("--sessao", SID)
+        self.assertIsNone(d["agentes"][0]["effort"])
+        self.assertEqual([e["effort"] for e in d["por_esforco"]], ["-"])
+
+    def test_effort_conservado_quando_maior_saida_nao_tem(self):
+        self.agente([linha("m1", out=10, effort="high"), linha("m1", out=50)])
+        d = self.js("--sessao", SID)
+        self.assertEqual(d["agentes"][0]["effort"], "high")
+        self.assertEqual(d["agentes"][0]["saida"], 50)
+
+    def test_resumo_transcript(self):
+        p = os.path.join(self.tmp, "t.jsonl")
+        self.escreve(p, [linha("m1", out=1000000, model="claude-opus-5-6", effort="max")])
+        r = custo.resumo_transcript(p)
+        self.assertAlmostEqual(r["custo_usd"], 20.0, places=6)
+        self.assertEqual((r["modelo"], r["effort"], r["estimado"], r["respostas"]), ("claude-opus-5-6", "max", False, 1))
+
+    def test_resumo_transcript_inexistente(self):
+        self.assertIsNone(custo.resumo_transcript(os.path.join(self.tmp, "nao-existe.jsonl")))
+
+
 class TestPrecos(Base):
     def arq(self, conteudo, nome="precos.json"):
         p = os.path.join(self.tmp, nome)
@@ -344,7 +385,7 @@ class TestPrecos(Base):
         r = self.run_c("--sessao", SID)
         self.assertEqual(r.returncode, 0, r.stderr)
         ultima = r.stdout.strip().splitlines()[-1]
-        self.assertTrue(ultima.startswith("precos: tabela interna lida em 2026-11-16"), ultima)
+        self.assertTrue(ultima.startswith("precos: tabela interna lida em 2026-12-22"), ultima)
 
     def test_13_texto_com_arquivo(self):
         p = self._sessao()

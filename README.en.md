@@ -51,7 +51,7 @@ Everything below comes from the engine's own log and from Claude Code transcript
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/en/numeros-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/en/numeros-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/en/numeros-claro-estreito.svg">
-  <img alt="2,071 tasks delegated, 84% passed first try, 25 went back to the lead, 11% of the cost on Haiku and Sonnet agents" src="docs/img/en/numeros-claro.svg" width="100%">
+  <img alt="2,072 tasks delegated, 84% passed first try, 25 went back to the lead, 11% of the cost on Haiku and Sonnet agents" src="docs/img/en/numeros-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-numeros:fim -->
@@ -64,16 +64,16 @@ Everything below comes from the engine's own log and from Claude Code transcript
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/en/tipos-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/en/tipos-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/en/tipos-claro-estreito.svg">
-  <img alt="Result by task type: logic edit 352 of 478 first try; review 306 of 307 first try; web research 274 of 283 first try; reading 196 of 208 first try; tests 144 of 186 first try; front end 124 of 160 first try; coordination 106 of 137 first try; design 69 of 93 first try; debug 58 of 71 first try; search 21 of 22 first try; mechanical edit 15 of 16 first try; writing 12 of 15 first try; data and SQL 9 of 9 first try; one other type 59 of 86 first try" src="docs/img/en/tipos-claro.svg" width="100%">
+  <img alt="Result by task type: logic edit 352 of 478 first try; review 307 of 308 first try; web research 274 of 283 first try; reading 196 of 208 first try; tests 144 of 186 first try; front end 124 of 160 first try; coordination 106 of 137 first try; design 69 of 93 first try; debug 58 of 71 first try; search 21 of 22 first try; mechanical edit 15 of 16 first try; writing 12 of 15 first try; data and SQL 9 of 9 first try; one other type 59 of 86 first try" src="docs/img/en/tipos-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-tipos:fim -->
 
 <!-- uso-real:tipos-texto:inicio -->
 
-- **Reading, research and review:** 797 of 820 tasks passed on the first check; Haiku got 109 of them and passed 102 first time.
-- **Writing code (logic edits and front end):** 476 of 638 passed on the first check; of the other 162, the worker itself fixed 158 and the lead finished 4.
-- **Overall:** of the 326 that did not pass first time, the worker itself fixed 301 within 6 correction rounds and the lead finished 25.
+- **Reading, research and review:** 798 of 821 tasks passed on the first check; Haiku got 109 of them and passed 102 first time.
+- **Writing code (logic edits and front end):** 476 of 638 passed on the first check; of the other 162, the worker itself fixed 157, 1 went to a bigger model and the lead finished 4.
+- **Overall:** of the 326 that did not pass first time, the worker itself fixed 298 within 6 correction rounds, 3 went to a bigger model and the lead finished 25.
 
 <!-- uso-real:tipos-texto:fim -->
 
@@ -84,7 +84,7 @@ Reading, researching and reviewing are what is most worth delegating. Writing co
 | model | tasks | first try | replies per task | output per task | peak context |
 |---|---:|---:|---:|---:|---:|
 | Haiku | 146 | 132 (90%) | 8 | 14k tokens | 102k |
-| Sonnet | 1,420 | 1,191 (84%) | 15 | 16k tokens | 117k |
+| Sonnet | 1,421 | 1,192 (84%) | 15 | 16k tokens | 117k |
 | Opus | 466 | 392 (84%) | 79 | 108k tokens | 360k |
 | Fable | 32 | 24 (75%) | 29 | 74k tokens | 256k |
 
@@ -104,7 +104,7 @@ Each cell is "passed on the first check / tasks".
 | type | Haiku | Sonnet | Opus | Fable |
 |---|---:|---:|---:|---:|
 | logic edit | 12 / 14 | 326 / 436 | 14 / 28 | |
-| review | | 144 / 144 | 161 / 162 | 1 / 1 |
+| review | | 145 / 145 | 161 / 162 | 1 / 1 |
 | web research | 27 / 29 | 246 / 253 | 1 / 1 | |
 | reading | 68 / 72 | 127 / 135 | 1 / 1 | |
 | tests | 3 / 5 | 139 / 173 | 0 / 6 | |
@@ -130,16 +130,16 @@ Each cell is "passed on the first check / tasks".
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/en/custo-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/en/custo-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/en/custo-claro-estreito.svg">
-  <img alt="Share of agents and share of cost by model: Opus 30.5% of agents and 79.8% of cost; Sonnet 60.1% of agents and 10.5% of cost; Fable 1.6% of agents and 9.6% of cost; Haiku 7.8% of agents and 0.1% of cost" src="docs/img/en/custo-claro.svg" width="100%">
+  <img alt="Share of agents and share of cost by model: Opus 30.5% of agents and 79.8% of cost; Sonnet 60.0% of agents and 10.5% of cost; Fable 1.6% of agents and 9.6% of cost; Haiku 7.8% of agents and 0.1% of cost" src="docs/img/en/custo-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-custo:fim -->
 
 <!-- uso-real:custo-texto:inicio -->
 
-Measured by `custo.py` over the same 24 sessions, whole: 2,248 agents (the 24 session leads are counted) and 147,175 replies.
+Measured by `custo.py` over the same 24 sessions, whole: 2,250 agents (the 24 session leads are counted) and 147,244 replies.
 
-- **Haiku and Sonnet on the bill:** the 1,526 Haiku and Sonnet agents are 68% of the agents and 11% of the cost.
+- **Haiku and Sonnet on the bill:** the 1,527 Haiku and Sonnet agents are 68% of the agents and 11% of the cost.
 - **Rereading vs. writing:** 78% of the cost is rereading context on every reply (40% cache reads, 38% cache writes); what the models write is 22%.
 - **By role:** session leads take 32%; generic agents (`general-purpose`), 7.8%; `orq-executor` executors, 19%; `orq-designer` screen authors, 16%; `orq-revisor` reviewers, 4.5%; `orq-mestre` foremen, 15%; `orq-engenheiro` engineers, 2.0%; `orq-leitor` readers, 0.7%; workflow agents, 2.9%; agents from outside the plugin, 0.4%.
 - **Simulation:** 20% fewer replies cuts 20% of the cost; shrinking each agent's starting context by 20k tokens cuts 4.4%.
@@ -153,14 +153,14 @@ Among the workers, what weighs most is effort. Cost per task relative to the med
 | model and effort | tasks | first try | replies per task | cost per task | share of cost |
 |---|---:|---:|---:|---:|---:|
 | Opus at `xhigh` | 344 | 83% | 81 | 16x | 54% |
-| Sonnet at `medium` | 1,336 | 84% | 15 | 1x | 18% |
+| Sonnet at `medium` | 1,337 | 84% | 15 | 1x | 18% |
 | Opus at `max` | 53 | 79% | 142 | 34x | 17% |
 | Fable at `high` | 25 | 76% | 27 | 15x | 5.5% |
 | Opus at `high` | 62 | 94% | 49 | 7.4x | 4.0% |
 | Sonnet at `high` | 23 | 96% | 15 | 1.1x | 0.3% |
 | Haiku at `medium` | 144 | 90% | 8 | 0.07x | 0.1% |
 
-`xhigh` and `max` alone: 397 of 1,989 tasks (20%) and 71% of the workers' cost.
+`xhigh` and `max` alone: 397 of 1,990 tasks (20%) and 71% of the workers' cost.
 
 <!-- uso-real:esforco:fim -->
 
@@ -215,7 +215,7 @@ On 2026-11-30 the log had 862 tasks. Of the 412 new ones, almost all came from o
 
 | what use showed | what the plugin does now |
 |---|---|
-| In a single day, 91 dispatches were refused by Claude Code's limit of 20 agents per session. One foreman retried 26 times and more than 20 tasks had to be voided. | `operarios.py vivos` counts the agents still running and the dispatch hook warns when 2 slots are left. A refused dispatch is not retried: wait for a delivery to come back. In god mode the plan splits the quota among the foremen. |
+| In a single day, 91 dispatches were refused by Claude Code's limit of 20 agents per session. One foreman retried 26 times and more than 20 tasks had to be voided. | `operarios.py vivos` counts the agents still running and the dispatch hook warns when 2 slots are left. A refused dispatch is not retried: wait for a delivery to come back. |
 | 8 of the week's errors were the shared folder left not compiling (up to 17 minutes, blocking everyone else's checks) or a revert-to-prove test leaking into another front. | In a shared folder, the proof that a test fails without the change uses a switch that turns the change off, asked for in the brief, or a copy. A large change is born in a new file and swapped in at the end. |
 | In the measured job, agents with more than 120 replies were 14% of the agents and took 60% of the agents' cost: every reply re-reads a context that only grows. Two screen tasks stopped at 133 and 98 replies when the session dropped. | A long task gets a notes file in the brief, and the continuation goes to a new worker that reads the notes. `registrar` warns when a task closed with 200 replies or more. |
 | In the same job, Opus and Fable as executors added up to 17% of the cost, and the larger-model warning fired only once per task type in the whole session, which lasted weeks. | The warning fires once a day and carries each model's first-check rate and output from your own log. |
@@ -291,7 +291,7 @@ When the job splits into 2 workstreams that do not touch and goes past about 8 t
 
 <!-- uso-real:modo-god-texto:inicio -->
 
-In real use, 705 of the 2,248 agents ran this way, on the second floor (a worker opened by a foreman), and cost 18% of the total; the 99 foremen added up to 15%.
+In real use, 705 of the 2,250 agents ran this way, on the second floor (a worker opened by a foreman), and cost 18% of the total; the 99 foremen added up to 15%.
 
 <!-- uso-real:modo-god-texto:fim -->
 
@@ -462,7 +462,7 @@ operarios: 276 tarefas, 231 de primeira, 41 corrigidas, 0 escaladas, 4 falharam,
 
 **Automatic resume.** The plugin ships a session-start hook that only acts after the context compacts or the session is resumed: if the session had already dispatched workers, it hands the lead the list of those not logged yet (the same as `operarios.py retomar`). With no workers it prints nothing. It only reads local transcripts and needs Python 3 and `sh` (on Windows, Git Bash).
 
-**Dispatch-time notice.** Another hook looks at every worker of the skill at the moment the lead opens the agent and returns a short notice when the dispatch breaks the rules: no `model`, a description without `[model:type]`, a tag that says one model while `model` says another, a writing task handed to the reader or the reviewer, a brief with no ACEITE (acceptance check), effort `xhigh` or `max` (requested or inherited from the session), Opus or Fable doing execution when the scorecard routes a smaller model, and an open experiment for that task type. The notice reaches the lead together with that call's response and **never blocks**: the worker runs anyway and the fix applies to the next dispatch. The last three are not repeated on every dispatch. An agent that is not part of the skill (`Explore`, an untagged `general-purpose`, agents from other plugins) passes untouched: the script does not even start Python. To check a dispatch by hand: `operarios.py despacho` with the call's JSON on standard input.
+**Dispatch-time notice.** Another hook looks at every worker of the skill at the moment the lead opens the agent and returns a short notice when the dispatch breaks the rules: no `model`, a description without `[model:type]`, a tag that says one model while `model` says another, a writing task handed to the reader or the reviewer, a brief with no ACEITE (acceptance check), effort `xhigh` or `max` (requested, or inherited from the session by a generic agent on Opus or Fable), Opus or Fable doing execution when the scorecard routes a smaller model, and an open experiment for that task type. The notice reaches the lead together with that call's response and **never blocks**: the worker runs anyway and the fix applies to the next dispatch. The last three are not repeated on every dispatch. An agent that is not part of the skill (`Explore`, an untagged `general-purpose`, agents from other plugins) passes untouched: the script does not even start Python. To check a dispatch by hand: `operarios.py despacho` with the call's JSON on standard input.
 
 ```text
 .claude-plugin/marketplace.json     the marketplace (gbertelli-skills)

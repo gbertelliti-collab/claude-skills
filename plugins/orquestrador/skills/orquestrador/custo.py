@@ -190,12 +190,32 @@ def no_trecho(linha, desde, ate):
     return (desde is None or t > desde) and (ate is None or t <= ate)
 
 
+class Trecho(object):
+    """As linhas do transcript que contam em (desde, ate]. Uma resposta sai em varias linhas (uma por
+    bloco, mesmo message.id): todas seguem a primeira, senao a que atravessa o corte contaria duas vezes."""
+
+    def __init__(self, desde=None, ate=None):
+        self.desde, self.ate, self.ids = desde, ate, {}
+
+    def tem(self, linha):
+        if self.desde is None and self.ate is None:
+            return True
+        m = linha.get("message") if linha.get("type") == "assistant" else None
+        mid = (m.get("id") or linha.get("requestId")) if isinstance(m, dict) else None
+        if not isinstance(mid, str) or not mid:
+            return no_trecho(linha, self.desde, self.ate)
+        if mid not in self.ids:
+            self.ids[mid] = no_trecho(linha, self.desde, self.ate)
+        return self.ids[mid]
+
+
 def ler_agente(caminho_jsonl, chefe=False, desde=None, ate=None):
     """Le um transcript e devolve {"respostas": [...]} dedupado por message.id. desde/ate (segundos)
     ficam so com um trecho dele: o operario que recebeu mais de uma tarefa."""
     por_id = {}
     ordem = []
     n = 0
+    trecho = Trecho(desde, ate)
     with open(_long(caminho_jsonl), encoding="utf-8", errors="replace") as fh:
         for raw in fh:
             try:
@@ -206,7 +226,7 @@ def ler_agente(caminho_jsonl, chefe=False, desde=None, ate=None):
                 continue
             if chefe and o.get("isSidechain") is True:
                 continue
-            if (desde is not None or ate is not None) and not no_trecho(o, desde, ate):
+            if not trecho.tem(o):
                 continue
             m = o.get("message")
             if not isinstance(m, dict) or m.get("model") == "<synthetic>":

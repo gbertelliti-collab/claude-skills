@@ -1,6 +1,6 @@
 # Exemplo de brief nivel 2 (leitura) - projeto ficticio "loja-exemplo"
 
-Despacho: papel `orquestrador:orq-leitor`, `model: "haiku"`, `description: "[haiku:leitura] onde o carrinho calcula o total"`.
+Despacho: papel `orquestrador:orq-leitor`, `model: "haiku"`, `effort: "high"`, `description: "[haiku:leitura] onde o carrinho calcula o total"`.
 
 ```
 OBJETIVO: dizer em que arquivos e funcoes o total do carrinho e calculado e quais telas usam esse total.

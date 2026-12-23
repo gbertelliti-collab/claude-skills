@@ -29,21 +29,26 @@ class Repetida(Base):
             return t.isoformat(timespec="milliseconds").replace("+00:00", "Z")
         return t.astimezone().isoformat(timespec="seconds")
 
-    def agente(self, passos, nome="a1", desc=DESC, parado_min=20, com_hora=True):
-        """passos = [("user", texto, minutos_atras) | ("resp", n, minutos_atras)]"""
+    def agente(self, passos, nome="a1", desc=DESC, parado_min=20, com_hora=True, modelo="claude-opus-5-6"):
+        """passos = [("user", texto, minutos_atras) | ("resp", n, minutos_atras[, tokens de entrada])]
+        ("bloco", 0, minutos_atras) repete a ultima resposta: mais um bloco dela, com o mesmo id."""
         with io.open(os.path.join(self.sub, "agent-%s.meta.json" % nome), "w", encoding="utf-8") as f:
             json.dump({"description": desc, "model": "opus"}, f)
         jp = os.path.join(self.sub, "agent-%s.jsonl" % nome)
         k = 0
         with io.open(jp, "w", encoding="utf-8") as f:
-            for tipo, valor, atras in passos:
+            for passo in passos:
+                tipo, valor, atras = passo[:3]
+                uso = dict(USO, input_tokens=passo[3]) if len(passo) > 3 else dict(USO)
                 h = {"timestamp": self.hora(atras)} if com_hora else {}
+                if tipo == "bloco":
+                    k, valor = k - 1, 1
                 if tipo == "user":
                     f.write(json.dumps(dict(h, type="user", message={"role": "user", "content": valor})) + "\n")
                     continue
                 for _ in range(valor):
                     f.write(json.dumps(dict(h, type="assistant", effort="high", message={
-                        "id": "m%d" % k, "model": "claude-opus-5-6", "usage": dict(USO), "content": []})) + "\n")
+                        "id": "m%d" % k, "model": modelo, "usage": uso, "content": []})) + "\n")
                     k += 1
         t = time.time() - parado_min * 60
         os.utime(jp, (t, t))
@@ -103,7 +108,7 @@ class TestRegistrar(Repetida):
         r = self.regs()[-1]
         self.assertNotIn("parte", r)
         self.assertEqual(r["respostas"], 3)
-        self.assertNotIn("ja foi registrado", p.stderr)
+        self.assertNotIn("nada novo no transcript", p.stderr)
 
     def test_registro_repetido_sem_trabalho_novo_avisa_e_custa_zero(self):
         self.agente(self.DUAS[:2])
@@ -114,7 +119,8 @@ class TestRegistrar(Repetida):
         self.assertEqual((b["custo_usd"], b["respostas"], b["parte"]), (0.0, 0, 2))
         self.assertNotIn("respostas_1a", b)
         self.assertEqual(b["versao"], "claude-opus-5-6")
-        self.assertIn("ja foi registrado e nao trabalhou depois", p.stderr)
+        self.assertIn("nada novo no transcript depois do ultimo registro deste operario", p.stderr)
+        self.assertIn("Registre cada uma ao fechar", p.stderr)   # duas tarefas anotadas so no fim
 
     def test_aviso_de_agente_longo_olha_o_operario_inteiro(self):
         n = operarios.AGENTE_LONGO
@@ -123,6 +129,22 @@ class TestRegistrar(Repetida):
         p = self.registra()
         self.assertEqual(self.regs()[-1]["respostas"], 4)
         self.assertIn("agente longo (%d respostas" % (n + 2), p.stderr)
+
+    def test_aviso_de_engenheiro_longo_olha_o_operario_inteiro(self):
+        n = operarios.ENGENHEIRO_LONGO
+        self.agente([("user", "visita 1", 60), ("resp", n - 1, 58), ("user", "visita 2", 40), ("resp", 3, 39)],
+                    desc="[fable:coordenacao] planta", modelo="claude-fable-5-2")
+        self.escreve(self.linha("l1", 50, tipo="coordenacao", modelo="fable", custo_usd=1.0))
+        p = self.run_op("registrar", "--agente", "[fable:coordenacao] planta", "--resultado", "de_primeira",
+                        "--rodadas", "0", "--brief", "2")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("engenheiro longo (%d respostas)" % (n + 2), p.stderr)
+
+    def test_contexto_maximo_e_o_do_trecho(self):
+        self.agente([("user", "t1", 60), ("resp", 1, 58, 90000), ("user", "t2", 40), ("resp", 1, 39, 7000)])
+        self.escreve(self.linha("l1", 50, custo_usd=1.0))
+        self.registra()
+        self.assertEqual(self.regs()[-1]["contexto_max"], 7000)
 
     def test_exemplo_de_brief_nao_sai_da_segunda_tarefa(self):
         self.agente(self.DUAS)
@@ -203,6 +225,33 @@ class TestCompletar(Repetida):
         self.comp()
         r = {d["id"]: d for d in self.regs()}
         self.assertEqual([round(r[k]["custo_usd"] / UM) for k in ("l1", "l2")], [3, 2])
+        self.assertNotIn("custo_usd", r["l0"])   # sem hora nao da pra saber o trecho: nao soma o operario de novo
+
+    def test_resposta_em_varios_blocos_no_corte_conta_uma_vez(self):
+        # o bloco 2 da resposta sai depois do registro da tarefa 1: a resposta inteira e da tarefa 1
+        self.agente([("user", "t1", 100), ("resp", 3, 95), ("bloco", 0, 85), ("user", "t2", 80), ("resp", 2, 79)])
+        self.escreve(self.linha("l1", 90), self.linha("l2", 70))
+        self.comp()
+        self.assertEqual([round(d["custo_usd"] / UM) for d in self.regs()], [3, 2])
+        self.assertEqual(self.regs()[1]["respostas"], 2)
+
+    def test_resposta_na_hora_exata_do_registro_e_da_tarefa_que_fechou(self):
+        c = operarios._mod_custo()
+        linha = {"timestamp": "2026-12-23T10:00:00.000Z"}
+        t = c.epoca("2026-12-23T07:00:00-03:00")
+        self.assertTrue(c.no_trecho(linha, None, t))
+        self.assertFalse(c.no_trecho(linha, t, None))
+
+    def test_transcript_mexido_pouco_antes_da_ultima_passada_e_relido(self):
+        # na hora da passada ele ainda estava quente (em andamento) e ficou de fora: a proxima tem que ler
+        self.agente(self.TRES[:4], parado_min=75)
+        self.escreve(self.linha("l1", 90, custo_usd=3 * UM, versao="claude-opus-5-6", effort="high"))
+        t = time.time() - 70 * 60
+        with io.open(self.registro + ".completado", "w"):
+            pass
+        os.utime(self.registro + ".completado", (t, t))
+        self.comp()
+        self.assertEqual([round(d["custo_usd"] / UM) for d in self.regs()], [5])
 
     def test_transcript_sem_hora_fica_todo_na_primeira_linha(self):
         self.agente(self.TRES[:4], com_hora=False)
@@ -262,6 +311,35 @@ class TestArquivosCitados(Repetida):
     def test_papel_do_plugin_nao_e_brief(self):
         p = self.arq("agents", "orq-designer.md", texto="print em desktop e celular, referencia, ACEITE")
         self.assertEqual(operarios.arquivos_citados("Leia %s e faca a tela" % p), [])
+
+    def test_caminho_de_rede_nao_e_aberto(self):
+        # abrir //host/x.md espera a rede (o hook morre aos 15 s) e entrega a senha do Windows pro host
+        p = self.arq("brief.md")
+        b = chr(92)
+        real, abertos = os.path.isfile, []
+
+        def isfile(c):
+            abertos.append(c)
+            return real(c) if c == p else False
+
+        with mock.patch.object(operarios.os.path, "isfile", side_effect=isfile):
+            for c in ("//10.0.0.9/docs/x.md", b * 2 + "servidor" + b + "docs" + b + "x.md", b * 2 + "?" + b + "C:" + b + "x.md",
+                      '"//servidor/pasta com espaco/x.md"'):
+                self.assertEqual([k for k, _t in operarios.arquivos_citados("Leia %s e %s" % (c, p))], [p], c)
+        self.assertIn(p, abertos)
+        self.assertEqual([c for c in abertos if c[:2] in ("//", b * 2)], [])
+
+    def test_unidade_de_rede_nao_e_aberta(self):
+        p = self.arq("brief.md")
+        with mock.patch.object(operarios, "_unidade_de_rede", return_value=True):
+            self.assertEqual(operarios.arquivos_citados("Leia " + p), [])
+        with mock.patch.object(operarios, "_unidade_de_rede", return_value=False):
+            self.assertEqual(len(operarios.arquivos_citados("Leia " + p)), 1)
+
+    def test_pedaco_comprido_demais_nao_e_caminho(self):
+        n = operarios.MAX_CAMINHO
+        self.assertEqual(operarios._caminhos_citados("a" * (n - 2) + ".md"), [])
+        self.assertEqual(operarios._caminhos_citados("a" * (n - 3) + ".md"), ["a" * (n - 3) + ".md"])
 
     def test_texto_gigante_sem_espaco_nao_trava(self):
         p = self.arq("brief.md")

@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import sys
 import unittest
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -291,6 +292,44 @@ class TestEstrutura(unittest.TestCase):
                 r = ler(os.path.join(RAIZ, readme))
                 self.assertIn(frase, r)
                 self.assertIn("`Skill(orquestrador:orquestrador)`", r)
+
+    def test_16_esforco_igual_no_motor_nos_papeis_e_nos_textos(self):
+        # o motor manda (EFFORT_MODELO, EFFORT_JUIZO); papel, exemplo de brief e README repetem o que ele diz
+        pasta = os.path.dirname(arquivos_skill()["orquestrador"])
+        sys.path.insert(0, pasta)
+        try:
+            import operarios
+        finally:
+            sys.path.remove(pasta)
+        papel_tipo = {"orq-leitor": "leitura", "orq-executor": "edicao-logica", "orq-revisor": "revisao",
+                      "orq-designer": "design", "orq-mestre": "coordenacao", "orq-engenheiro": "coordenacao"}
+        self.assertEqual(set(papel_tipo), AGENTES)
+        readmes = {n: ler(os.path.join(RAIZ, n)) for n in ("README.md", "README.en.md")}
+        for nome, caminho in sorted(arquivos_agente().items()):
+            fm = frontmatter(ler(caminho))
+            esperado = operarios.effort_padrao(papel_tipo[nome], fm["model"])
+            with self.subTest(papel=nome):
+                self.assertEqual(fm.get("effort"), esperado)
+                self.assertIn("| `%s` | %s em `%s`" % (nome, fm["model"].capitalize(), esperado), readmes["README.md"])
+                self.assertRegex(readmes["README.en.md"],
+                                 r"\| `%s` \| %s (?:on|at) `%s`" % (nome, fm["model"].capitalize(), esperado))
+        exemplos = os.path.join(pasta, "exemplos")
+        vistos = 0
+        for arq in sorted(os.listdir(exemplos)):
+            for linha in ler(os.path.join(exemplos, arq)).splitlines():
+                if not linha.startswith("Despacho:"):
+                    continue
+                vistos += 1
+                with self.subTest(exemplo=arq):
+                    m = re.search(r'`model: "(\w+)"`, `effort: "(\w+)"`, `description: "\[(\w+):([\w-]+)\]', linha)
+                    self.assertTrue(m, "exemplo de despacho sem model, effort e etiqueta: " + linha)
+                    self.assertEqual(m.group(1), m.group(3))
+                    self.assertEqual(m.group(2), operarios.effort_padrao(m.group(4), m.group(1)))
+        self.assertGreaterEqual(vistos, 2)
+        self.assertEqual(operarios.EFFORT_MODELO,
+                         {"haiku": "high", "sonnet": "medium", "opus": "medium", "fable": "high"})
+        self.assertIn("Haiku e Fable `high`; Sonnet `medium`; Opus `high` em design, coordenacao e revisao, "
+                      "`medium` no resto.", ler(arquivos_skill()["orquestrador"]))
 
 
 if __name__ == "__main__":

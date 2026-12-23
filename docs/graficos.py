@@ -188,8 +188,9 @@ def coletar():
     for tipo, n in collections.Counter(r["tipo"] for r in linhas).most_common():
         g = [r for r in linhas if r["tipo"] == tipo]
         falhou = sum(1 for r in g if r["resultado"] == "falhou")
+        escalado = sum(1 for r in g if r["resultado"] == "escalado")
         item = {"tipo": tipo, "tarefas": n, "de_primeira": primeira(g), "por_modelo": {},
-                "falhou": falhou, "corrigido": n - primeira(g) - falhou}
+                "falhou": falhou, "escalado": escalado, "corrigido": n - primeira(g) - falhou - escalado}
         for m in MODELOS:
             gm = [r for r in g if r["modelo"] == m]
             if gm:

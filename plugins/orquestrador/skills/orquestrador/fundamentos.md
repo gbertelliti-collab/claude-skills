@@ -60,7 +60,7 @@ Leia so pra mudar uma regra ou um limiar. Nao e pra carregar em todo trabalho.
 
 ## 5. Esforco, cache e versao
 
-De duas fontes proprias, de dezembro de 2026: **uso real** (22 dias, 1.213 agentes, lidos nos transcripts) e **bancada** (81 execucoes isoladas da mesma tarefa em modelos e esforcos diferentes: 3 tarefas de codigo com teste escondido, 1 leitura de 14 perguntas com pegadinhas, 1 revisao de commit com 12 defeitos plantados e 4 iscas). Uso real nao e experimento: tarefa mais dificil tende a ir pro esforco maior. A bancada compara igual com igual, mas e pequena.
+De duas fontes proprias, de dezembro de 2026: **uso real** (os transcripts que ainda estavam no disco em 22/12, uns 30 dias: 2.288 despachos, 1.123 executores; a parcela de custo por esforco sai dos 1.213 agentes desde 30/11) e **bancada** (81 execucoes isoladas da mesma tarefa em modelos e esforcos diferentes: 3 tarefas de codigo com teste escondido, 1 leitura de 14 perguntas com pegadinhas, 1 revisao de commit com 12 defeitos plantados e 4 iscas). Uso real nao e experimento: tarefa mais dificil tende a ir pro esforco maior. A bancada compara igual com igual, mas e pequena.
 
 | regra no SKILL.md | evidencia | fonte |
 |---|---|---|

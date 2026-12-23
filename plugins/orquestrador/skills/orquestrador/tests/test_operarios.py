@@ -1715,16 +1715,18 @@ class TestClasseObrigatoria(Base):
         with io.open(self.registro, "rb") as f:
             self.assertEqual(f.read().count(b"\r\n"), 2)
 
-    def test_byte_invalido_nao_altera_nada(self):
+    def test_byte_invalido_em_outra_linha_volta_igual(self):
         os.makedirs(os.path.dirname(self.registro), exist_ok=True)
         bruto = b'{"id": "aaaa1111", "erros": ["a"]}\n\xff\xfe lixo\n'
         with io.open(self.registro, "wb") as f:
             f.write(bruto)
         p = self.run_op("reclassificar", "--id", "aaaa1111", "--classe", "estado")
-        self.assertEqual(p.returncode, 13, p.stdout)
-        self.assertIn("Nada foi alterado", p.stderr)
-        self.assertNotIn("Traceback", p.stderr)
+        self.assertEqual(p.returncode, 0, p.stderr)
         with io.open(self.registro, "rb") as f:
+            um, dois = f.read().split(b"\n", 1)
+        self.assertEqual(json.loads(um.decode("utf-8"))["classes"], ["estado"])
+        self.assertEqual(dois, b"\xff\xfe lixo\n")
+        with io.open(self.registro + ".antes-de-reclassificar", "rb") as f:
             self.assertEqual(f.read(), bruto)
 
     def test_quantidade_errada(self):
@@ -2704,6 +2706,51 @@ class TestVivos(Base):
         self.assertNotIn("agente longo", avisos(respostas=400, tipo="coordenacao"))
         self.assertNotIn("agente longo", avisos(respostas=400, resultado="anulado"))
         self.assertNotIn("agente longo", avisos())
+
+
+class TestRegistroMexidoNaMao(Base):
+    """Registro que alguem editou por fora: sem quebra de linha no fim, linha sem resultado."""
+
+    def registra(self):
+        return self.run_op("registrar", "--tipo", "busca", "--modelo", "haiku", "--resultado", "de_primeira",
+                           "--rodadas", "0", "--brief", "2")
+
+    def test_registrar_nao_cola_na_ultima_linha(self):
+        self.grava("busca", "haiku", "de_primeira")
+        with io.open(self.registro, encoding="utf-8", newline="") as f:
+            texto = f.read()
+        with io.open(self.registro, "w", encoding="utf-8", newline="") as f:
+            f.write(texto.rstrip("\n"))
+        self.assertEqual(self.registra().returncode, 0)
+        st = json.loads(self.run_op("status").stdout)
+        self.assertEqual((st["n_registros"], st["linhas_ignoradas"]), (2, 0))
+        self.assertTrue(self.le(self.registro).endswith("}\n"))
+        self.assertEqual(self.registra().returncode, 0)
+        self.assertNotIn("\n\n", self.le(self.registro))
+
+    def test_reprovar_linha_com_byte_fora_do_utf8(self):
+        self.grava("front", "sonnet", "de_primeira", id="z2", tarefa="cafX")
+        with open(self.registro, "rb") as f:
+            cru = f.read().replace(b"cafX", b"caf" + bytes([0xE9]))
+        with open(self.registro, "wb") as f:
+            f.write(cru)
+        p = self.run_op("reprovar", "--id", "z2", "--erro", "visual: torto")
+        self.assertEqual(p.returncode, 0, p.stderr)   # antes: gravava, falhava ao imprimir e dizia "nada mudou"
+        with open(self.registro, "rb") as f:
+            depois = f.read()
+        self.assertIn(b"caf" + bytes([0xE9]), depois)
+        self.assertIn(b'"corrigido"', depois)
+
+    def test_reprovar_linha_sem_resultado_diz_o_que_houve(self):
+        os.makedirs(os.path.dirname(self.registro), exist_ok=True)
+        crua = '{"id": "z1", "tipo": "front", "modelo": "sonnet"}\n'
+        with io.open(self.registro, "w", encoding="utf-8", newline="") as f:
+            f.write(crua)
+        p = self.run_op("reprovar", "--id", "z1", "--erro", "visual: torto")
+        self.assertEqual(p.returncode, 13)
+        self.assertIn("sem resultado", p.stderr)
+        self.assertNotIn("Traceback", p.stderr)
+        self.assertEqual(self.le(self.registro), crua)
 
 
 class TestReprovar(Base):

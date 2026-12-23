@@ -15,7 +15,7 @@ O Opus 5.6 e o Sonnet 5.6 saíram em 21/12/2026. Antes de trocar os nomes, a ski
 - **Versão nova ganha chance nova.** Quando sai uma versão do modelo, a reprovação da versão anterior deixa de valer; com 4 tarefas na nova, só elas contam. A aprovação antiga segue valendo até lá.
 - **Lições do projeto aberto primeiro.** `ficha --projeto` escolhe outro; lição de outro projeto aparece com o nome dele na frente.
 - **`resumo` com custo:** as partes `custo:` (por modelo) e `esforco caro:` (quantas tarefas rodaram em `xhigh` ou `max`). O `conferir` ganhou a coluna do esforço.
-- **Aviso de esforço caro** no hook de despacho (pedido ou herdado da sessão) e no `registrar`.
+- **Aviso de esforço caro** no hook de despacho (pedido, ou herdado da sessão por agente genérico em Opus ou Fable) e no `registrar`.
 - **Modo god em onda.** O mestre escreve os briefs que podem andar juntos e despacha todos em primeiro plano: eles rodam em paralelo e ele acorda uma vez, não uma vez por entrega. Cada visita do engenheiro é um engenheiro novo, que lê a planta.
 - **Regra em todos os papéis:** nada rodando em segundo plano na hora de entregar. O chefe só recebe a última mensagem, e um aviso atrasado apagava o relatório.
 - **README com acerto e custo por esforço**, gerado do registro como o resto dos números.

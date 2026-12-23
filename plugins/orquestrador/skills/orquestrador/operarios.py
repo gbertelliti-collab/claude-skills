@@ -334,9 +334,21 @@ def _caminhos_citados(texto):
     return [c for _pos, c in sorted(achados)]
 
 
+def _unidade_de_rede(p):
+    """True se a letra de unidade de p e de rede (Z: mapeada)."""
+    if os.name != "nt" or p[1:2] != ":":
+        return False
+    try:
+        import ctypes
+        return ctypes.windll.kernel32.GetDriveTypeW(p[:2] + "\\") == 4   # DRIVE_REMOTE
+    except Exception:
+        return False
+
+
 def arquivos_citados(texto, pasta=None):
     """[(caminho, conteudo)] dos arquivos .md/.txt citados num prompt e que existem (ate 3): o brief pode
-    morar num arquivo e o prompt so apontar pra ele."""
+    morar num arquivo e o prompt so apontar pra ele. Caminho de rede (//host/x, unidade mapeada) fica de
+    fora: abrir espera a rede alem do prazo do hook e, no Windows, manda a credencial da pessoa pro host."""
     out, vistos = [], set()
     for c in _caminhos_citados(texto or ""):
         if _RE_NAO_E_BRIEF.fullmatch(os.path.basename(c.replace("\\", "/"))):
@@ -345,6 +357,8 @@ def arquivos_citados(texto, pasta=None):
         g = re.match(r"^/([A-Za-z])/(.*)$", p)
         if os.name == "nt" and g:   # caminho do Git Bash
             p = g.group(1) + ":/" + g.group(2)
+        if re.match(r"[\\/]{2}", p) or _unidade_de_rede(p):
+            continue
         if not os.path.isabs(p):
             p = os.path.join(pasta or os.getcwd(), p)
         k = os.path.normcase(os.path.abspath(p))
@@ -406,6 +420,22 @@ def _linhas_nl(texto):
     if partes[-1]:
         linhas.append(partes[-1])
     return linhas
+
+
+def _linhas_cruas(reg):
+    """Linhas do registro pra regravar: byte fora do UTF-8 vai e volta igual."""
+    with io.open(reg, "r", encoding="utf-8-sig", errors="surrogateescape", newline="") as f:
+        return _linhas_nl(f.read())
+
+
+def _sem_quebra_no_fim(reg):
+    """O arquivo nao termina em \\n (editado a mao, gravacao cortada): a linha nova colaria na ultima."""
+    try:
+        with open(reg, "rb") as f:
+            f.seek(-1, os.SEEK_END)
+            return f.read(1) != b"\n"
+    except OSError:   # nao existe ou esta vazio
+        return False
 
 
 def ler_registro_ex():
@@ -542,7 +572,8 @@ def _eh_mensagem_nova(d):
 def analisar_agente(meta_path, desde=None, ate=None):
     """O que o operario fez. desde/ate (segundos) olham so um trecho do transcript: o de uma tarefa,
     quando ele recebeu mais de uma."""
-    corte = _mod_custo() if desde is not None or ate is not None else None
+    c = _mod_custo() if desde is not None or ate is not None else None
+    trecho = c.Trecho(desde, ate) if c else None
     try:
         meta = _ler_json(meta_path)
     except Exception:
@@ -577,7 +608,7 @@ def analisar_agente(meta_path, desde=None, ate=None):
                     continue
                 if not isinstance(d, dict):
                     continue
-                if corte and not corte.no_trecho(d, desde, ate):
+                if trecho and not trecho.tem(d):
                     continue
                 if d.get("type") == "user":
                     if _eh_mensagem_nova(d):
@@ -1039,8 +1070,7 @@ def cmd_reclassificar(args):
         return 13
 
     def trabalho():
-        with io.open(reg, "r", encoding="utf-8-sig", newline="") as f:
-            linhas = _linhas_nl(f.read())
+        linhas = _linhas_cruas(reg)
         alvo = None
         for i, ln in enumerate(linhas):
             try:
@@ -1138,8 +1168,7 @@ def cmd_reprovar(args):
         return 13
 
     def trabalho():
-        with io.open(reg, "r", encoding="utf-8-sig", newline="") as f:
-            linhas = _linhas_nl(f.read())
+        linhas = _linhas_cruas(reg)
         alvo = None
         for i, ln in enumerate(linhas):
             try:
@@ -1161,6 +1190,9 @@ def cmd_reprovar(args):
         antes = d.get("resultado")
         if antes == "anulado":
             print("erro: tarefa anulada nao tem entrega pra reprovar", file=sys.stderr)
+            return 13
+        if antes not in RESULTADOS:
+            print("erro: a linha de %s esta sem resultado valido. Nada foi alterado." % alvo_txt, file=sys.stderr)
             return 13
         rod = d.get("rodadas")
         rod = rod if isinstance(rod, int) and not isinstance(rod, bool) else 0
@@ -1250,13 +1282,17 @@ def _mudancas_completar(d, a, m, parte=0):
 
 def _trechos(regs):
     """{id: (desde, ate, parte)} das linhas de operario com mais de uma: cada uma fica com o trabalho
-    entre o registro anterior e o dela; a ultima vai ate o fim do transcript."""
+    entre o registro anterior e o dela; a ultima vai ate o fim do transcript. Linha sem hora = None: nao da
+    pra saber o trecho, e medir o operario inteiro somaria o trabalho das outras de novo."""
     por = {}
     for d in regs:
         por.setdefault(d["agente"], []).append(d)
     out = {}
     for g in por.values():
         horas = sorted((t, i, d["id"]) for i, d in enumerate(g) for t in [_epoca(d.get("ts"))] if t is not None)
+        if len(g) > 1 and len(horas) < len(g):
+            com_hora = set(id_ for _t, _i, id_ in horas)
+            out.update((d["id"], None) for d in g if d["id"] not in com_hora)
         if len(horas) < 2:
             continue
         for k, (t, _i, id_) in enumerate(horas):
@@ -1312,8 +1348,7 @@ def completar_registro(agora=None):
     if not os.path.exists(reg):
         return cont
     agora = time.time() if agora is None else agora
-    with io.open(reg, "r", encoding="utf-8-sig", newline="") as f:
-        linhas = _linhas_nl(f.read())
+    linhas = _linhas_cruas(reg)
     regs = []
     for ln in linhas:
         try:
@@ -1335,8 +1370,13 @@ def completar_registro(agora=None):
     for d in regs:
         ultima_linha[d["agente"]] = max(_epoca(d.get("ts")) or 0, ultima_linha.get(d["agente"], 0))
     pend = {}
+    achou = falhou = False
     for d in regs:
-        desde, ate, parte = trechos.get(d["id"], (None, None, 0))
+        trecho = trechos.get(d["id"], (None, None, 0))
+        if trecho is None:
+            cont["sem_transcript"] += 1
+            continue
+        desde, ate, parte = trecho
         falta = _falta_completar(d) or _acumulado(d, parte)
         jsonl, meta = _achar_jsonl(idx, d["sessao"], d["agente"])
         mtime = None
@@ -1348,6 +1388,7 @@ def completar_registro(agora=None):
         if mtime is None:
             cont["sem_transcript" if falta else "ja_completos"] += 1
             continue
+        achou = True
         ts = _parse_ts(d["ts"]) if _tem_texto(d.get("ts")) else None
         mexido_depois = ts is not None and mtime > ts.timestamp() + 60
         ja_lido = (passada is not None and mtime < passada - COMPLETAR_ASSENTADO_S
@@ -1363,12 +1404,15 @@ def completar_registro(agora=None):
             inteiro = analisar_agente(meta)
             a.update((k, inteiro[k]) for k in ("versao", "effort"))
         m = medir_transcript(jsonl, desde, ate)
+        falhou = falhou or (m is None and bool(a["respostas"]))
         if not _mudancas_completar(d, a, m, parte):
             cont["ja_completos"] += 1
             continue
         pend[d["id"]] = (a, m, parte)
 
     def marcar():
+        if falhou or not achou:   # pasta de projetos errada ou medicao que nao saiu: a proxima passada rele
+            return
         with open(marca, "a"):
             os.utime(marca, (agora, agora))
 
@@ -1377,8 +1421,7 @@ def completar_registro(agora=None):
         return cont
 
     def trabalho():
-        with io.open(reg, "r", encoding="utf-8-sig", newline="") as f:
-            linhas = _linhas_nl(f.read())
+        linhas = _linhas_cruas(reg)
         novas, feitos = [], 0
         for ln in linhas:
             try:
@@ -1394,7 +1437,9 @@ def completar_registro(agora=None):
                     feitos += 1
             novas.append(ln)
         if feitos:
-            shutil.copyfile(reg, reg + ".antes-de-completar")
+            copia = reg + ".antes-de-completar"
+            if not os.path.exists(copia):   # so a 1a: e a unica com os numeros de antes da migracao
+                shutil.copyfile(reg, copia)
             _gravar_atomico(reg, "".join(novas))
         return feitos
 
@@ -1561,9 +1606,10 @@ def cmd_registrar(args):
         if parte > 1:
             rec["parte"] = parte
             if not info["respostas"]:
-                print("AVISO: este operario ja foi registrado e nao trabalhou depois: a linha entra com custo "
-                      "0 (o custo esta na anterior). Uma tarefa = uma linha; correcao entra na mesma linha, "
-                      "com --rodadas.", file=sys.stderr)
+                print("AVISO: nada novo no transcript depois do ultimo registro deste operario: a linha entra "
+                      "com custo 0 (o custo esta na anterior). Mesma entrega? Uma tarefa = uma linha, e correcao "
+                      "entra nela, com --rodadas. Outra tarefa? Registre cada uma ao fechar, antes de mandar a "
+                      "proxima.", file=sys.stderr)
         rec["tokens_saida"] = info["tokens_saida"]
         rec["respostas"] = info["respostas"]
         r1 = _respostas_1a(info, args.rodadas)
@@ -1609,8 +1655,9 @@ def cmd_registrar(args):
     try:
         _garantir_pasta(reg)
         def _grava():
+            antes = "\n" if _sem_quebra_no_fim(reg) else ""
             with io.open(reg, "a", encoding="utf-8", newline="") as f:
-                f.write(linha + "\n")
+                f.write(antes + linha + "\n")
         _com_trava(reg + ".trava", _grava)
     except OSError as e:
         print("erro: nao consegui gravar o registro: %s" % e, file=sys.stderr)
@@ -1743,6 +1790,20 @@ def _pares(regs, tipo, m):
             and r["resultado"] != "anulado"][-JANELA:]
 
 
+def _da_versao(regs, m, atual):
+    """id() dos registros de m que contam na versao atual: os que a dizem e, depois do primeiro deles, os
+    sem versao (registrar com --tipo e --modelo, sem transcript, nao grava versao)."""
+    out, vista = set(), False
+    for r in regs:
+        if r["modelo"] != m:
+            continue
+        v = num_versao(r.get("versao"))
+        vista = vista or v == atual
+        if v == atual or (v is None and vista):
+            out.add(id(r))
+    return out
+
+
 def _balde(regs, tipo, m, L):
     """Registros que contam pro par (tipo, modelo) com este nivel de brief.
     Saiu versao nova do modelo: com MIN_N tarefas (ou a falha dura) nela, so ela conta. Antes disso a
@@ -1751,7 +1812,8 @@ def _balde(regs, tipo, m, L):
     atual = versao_atual(regs, m)
     if atual is None:
         return b
-    novos = [r for r in b if num_versao(r.get("versao")) == atual]
+    da_atual = _da_versao(regs, m, atual)
+    novos = [r for r in b if id(r) in da_atual]
     if len(novos) == len(b):
         return b
     julgados = [r for r in novos if not _do_brief(r)]
@@ -2095,8 +2157,8 @@ def rota_tipo(regs, tipo, agora=None, projeto=None):
     escolha = None  # (modelo, brief, effort, motivos)
     acum = []
 
-    # 1) promocao
-    for m in ([] if tipo in TIPOS_SEM_DESCIDA else ESCADA[:idx]):
+    # 1) promocao. Onde nada pega o erro (design, revisao, coordenacao) "de primeira" nao prova o modelo menor
+    for m in ([] if tipo in EFFORT_JUIZO else ESCADA[:idx]):
         for L in (1, 2, 3):
             b = [r for r in _balde(regs, tipo, m, L) if not _do_brief(r)]   # falta do brief nao julga o modelo
             s = _bstats(b)
@@ -2515,7 +2577,7 @@ def _gravar_atomico(path, conteudo):
     os.makedirs(pasta, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".ficha-", suffix=".tmp", dir=pasta)
     try:
-        with io.open(fd, "w", encoding="utf-8", newline="") as f:
+        with io.open(fd, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
             f.write(conteudo)
         os.replace(tmp, path)
     except BaseException:
@@ -3450,8 +3512,8 @@ def montar_parser():
 
 def main(argv=None):
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
     except Exception:
         pass
     args = montar_parser().parse_args(argv)

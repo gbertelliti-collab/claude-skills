@@ -176,6 +176,70 @@ class TestCompletar(Base):
         alvo = [json.loads(x) for x in got.split("\n") if '"a1"' in x][0]
         self.assertAlmostEqual(alvo["custo_usd"], 0.014, places=4)
 
+    def marca(self):
+        p = self.registro + ".completado"
+        return os.path.getmtime(p) if os.path.exists(p) else None
+
+    def test_byte_fora_do_utf8_nao_impede_a_migracao(self):
+        self.transcript(parado_s=3600)
+        torta = b'{"id": "x1", "tarefa": "caf' + bytes([0xE9]) + b'"}\n'
+        self.escreve("")
+        with open(self.registro, "wb") as f:
+            f.write(torta + self.linha("a1").encode("utf-8") + b"\n")
+        self.assertEqual(self.comp()["completados"], 1)
+        linhas = self.bytes_reg().split(b"\n")
+        self.assertEqual(linhas[0] + b"\n", torta)   # a linha torta volta byte a byte
+        self.assertEqual(json.loads(linhas[1].decode("utf-8"))["versao"], "claude-opus-5-6")
+
+    def test_byte_fora_do_utf8_na_propria_linha(self):
+        self.transcript(parado_s=3600)
+        crua = self.linha("a1", {"tarefa": "cafX"}).encode("utf-8").replace(b"cafX", b"caf" + bytes([0xE9]))
+        self.escreve("")
+        with open(self.registro, "wb") as f:
+            f.write(crua + b"\n")
+        self.assertEqual(self.comp()["completados"], 1)
+        self.assertIn(b"caf" + bytes([0xE9]), self.bytes_reg())
+        self.assertIn(b"claude-opus-5-6", self.bytes_reg())
+
+    def test_passada_que_nao_achou_transcript_nenhum_nao_marca(self):
+        # pasta de projetos errada numa passada: a proxima, com a pasta certa, ainda tem que ler
+        self.escreve(self.linha("a1", {"versao": "claude-opus-5-6", "effort": "xhigh", "custo_usd": 0.014}) + "\n")
+        self.comp()
+        self.assertIsNone(self.marca())
+        self.transcript(parado_s=1800, respostas=3)
+        self.assertEqual(self.comp()["completados"], 1)
+
+    def test_medicao_que_falhou_nao_marca(self):
+        self.transcript(parado_s=1800, respostas=3)
+        self.escreve(self.linha("a1", {"versao": "claude-opus-5-6", "effort": "xhigh", "custo_usd": 0.014}) + "\n")
+        with mock.patch.object(operarios, "medir_transcript", return_value=None):
+            self.comp()
+        self.assertIsNone(self.marca())
+        self.comp()
+        self.assertAlmostEqual(json.loads(self.le(self.registro))["custo_usd"], 0.042, places=4)
+        self.assertIsNotNone(self.marca())
+
+    def test_passada_sem_pendencia_marca_a_hora(self):
+        self.transcript(parado_s=3 * 3600)
+        self.escreve(self.linha("a1", {"versao": "claude-opus-5-6", "effort": "xhigh", "custo_usd": 0.014}) + "\n")
+        agora = time.time()
+        self.comp(agora)
+        self.assertAlmostEqual(self.marca(), agora, delta=2)
+
+    def test_copia_guarda_o_registro_de_antes_da_primeira_passada(self):
+        self.transcript(parado_s=3600)
+        original = self.linha("a1") + "\n"
+        self.escreve(original)
+        self.comp()
+        copia = self.registro + ".antes-de-completar"
+        self.assertEqual(self.bytes_reg(copia), original.encode("utf-8"))
+        with io.open(self.registro, "a", encoding="utf-8", newline="") as f:
+            f.write(self.linha("a2", {"agente": "agent-def"}) + "\n")
+        self.AGENTE = "agent-def"
+        self.transcript(parado_s=3600)
+        self.assertEqual(self.comp()["completados"], 1)
+        self.assertEqual(self.bytes_reg(copia), original.encode("utf-8"))
+
     def test_atualizar_completa_e_grava_ficha(self):
         self.transcript(parado_s=3600)
         self.escreve(self.linha("a1") + "\n")

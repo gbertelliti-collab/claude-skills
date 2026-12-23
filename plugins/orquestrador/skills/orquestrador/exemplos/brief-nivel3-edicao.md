@@ -1,6 +1,6 @@
 # Exemplo de brief nivel 3 (edicao) - projeto ficticio "loja-exemplo"
 
-Despacho: papel `orquestrador:orq-executor`, `model: "sonnet"`, `description: "[sonnet:edicao-logica] limite de quantidade no carrinho"`.
+Despacho: papel `orquestrador:orq-executor`, `model: "sonnet"`, `effort: "medium"`, `description: "[sonnet:edicao-logica] limite de quantidade no carrinho"`.
 
 ```
 OBJETIVO: impedir que um item entre no carrinho com quantidade maior que o estoque.

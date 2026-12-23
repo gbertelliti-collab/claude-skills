@@ -69,7 +69,7 @@ Passar no ACEITE nao e ficar bonito, e visual fatiado nao tem autor.
 
 ## Ciclo
 
-**1. Ficha.** `operarios.py ficha` uma vez no comeco (`--tipo <tipo>` pra um so). Por tipo: modelo, brief, effort, avisos, licoes (as deste projeto primeiro), o que faltou no brief, exemplo de brief que funcionou, `esforco:` (acerto e custo em US$ de cada versao e esforco ja usados) e experimento sugerido.
+**1. Ficha.** `operarios.py ficha` uma vez no comeco (`--tipo <tipo>` pra um so). Por tipo: modelo, brief, effort, avisos, licoes (as deste projeto primeiro), o que faltou no brief, exemplo de brief que funcionou, `esforco:` (acerto e custo em US$ por versao e esforco do modelo da rota) e experimento sugerido.
 
 **2. Quebrar.** Cada tarefa tem um tipo, arquivos donos e um ACEITE que o chefe roda sozinho. Um escritor por arquivo; duas tarefas no mesmo arquivo ao mesmo tempo = uma copia de trabalho (`git worktree add`) por executor, e o chefe junta. Primeiro o dominio; so o codigo que nao e tela, teste nem banco se divide em mecanica x logica:
 
@@ -136,7 +136,7 @@ O operario nao conhece a conversa, o projeto nem a sua decisao: tudo que ele pre
 | revisao | `orquestrador:orq-revisor` |
 | coordenacao (so no modo god) | `orquestrador:orq-mestre`, `orquestrador:orq-engenheiro` |
 
-- Em TODA chamada: `model` e `effort` da ficha, e `description` = `[modelo:tipo] resumo`, unica na sessao (o `registrar --agente` e o `conferir` usam). Trocou o modelo da ficha, troque o `effort` junto: Opus em design, coordenacao e revisao = `high`; no resto, `medium`. A ferramenta nao aceita `effort`? Siga sem: o papel traz o dele.
+- Em TODA chamada: `model` e `effort` da ficha, e `description` = `[modelo:tipo] resumo`, unica na sessao (o `registrar --agente` e o `conferir` usam). Trocou o modelo da ficha, troque o `effort` junto: Haiku e Fable `high`; Sonnet `medium`; Opus `high` em design, coordenacao e revisao, `medium` no resto. A ferramenta nao aceita `effort`? Siga sem: o papel traz o dele.
 - Independentes na mesma mensagem, em background; espere a notificacao, nao leia o arquivo de saida. (Mestre do modo god despacha em primeiro plano: `modo-god.md`.)
 - O plugin confere cada despacho na hora e, se algo faltar, chega uma linha `orquestrador: aviso sobre o despacho`. Nao bloqueia: o operario ja esta rodando. Aplique no proximo e, se o aviso muda a entrega (brief sem ACEITE), mande o que faltou por SendMessage. `ORQ_SEM_AVISO_DESPACHO=1` desliga.
 - Papel `orq-*` nao existe na sessao? `general-purpose` com o mesmo `model` e `effort` e a ordem de ler `agents/orq-<papel>.md` do plugin.
@@ -146,7 +146,7 @@ O operario nao conhece a conversa, o projeto nem a sua decisao: tudo que ele pre
 **6. Conferir** (o chefe, nunca a palavra do operario):
 
 - Rode o ACEITE voce mesmo: o direcionado por tarefa, a suite inteira uma vez no fim. "Feito" sem saida real colada = nao feito.
-- Aceite que nao consegue falhar nao e aceite: teste novo tem que cair sem a mudanca. Em dinheiro, acesso ou seguranca, prove a queda voce mesmo.
+- Aceite que nao consegue falhar nao e aceite: teste novo tem que cair sem a mudanca. Em dinheiro, acesso ou seguranca, prove voce mesmo: desfaca a mudanca, veja cair e restaure o arquivo.
 - Pasta dividida com outros operarios vivos: a prova de queda NAO edita o arquivo comum. Use uma chave que desliga a mudanca (argumento, variavel, flag) ou uma copia (worktree). Mudanca grande nasce em arquivo novo e troca no fim, compilando antes de largar.
 - Tudo que tranca acesso ou mexe em valor sai do executor COM teste que exercita o caminho real; se o brief nao pediu, o erro e do brief.
 - Sem como executar no ambiente: conferencia estatica (grep por item, leitura do trecho, tipos) + revisor independente + UM teste no fim feito por voce.
@@ -179,7 +179,8 @@ operarios.py registrar --tipo leitura --modelo sonnet --resultado anulado --roda
 - `--agente` = a `description` do despacho: o script le no transcript o modelo, a versao, o esforco e o custo DE VERDADE. Sem transcript: `--tipo` e `--modelo` na mao.
 - `--resultado`: `de_primeira`, `corrigido` (passou depois de N rodadas no mesmo modelo), `escalado` (subiu de modelo; registre tambem quem pegou), `falhou` (o chefe fez), `anulado` (nao rodou; fora da ficha).
 - `--erro "classe: detalhe"`: so falha do OPERARIO confirmada por checagem, UM por flag. Classes: `escopo`, `contrato`, `borda`, `estado`, `desempenho`, `teste`, `alegacao`, `leitura`, `visual`, `seguranca`, `outro` (sem classe o comando recusa).
-- `--licao`: o ajuste de brief ou de rota que funcionou. Rodada causada por brief incompleto: `corrigido` com a `--licao` do que faltou e SEM `--erro` (nao conta contra o modelo).
+- `--brief`: o nivel que voce usou no despacho.
+- `--licao`: so em tarefa que passou: o ajuste de brief ou de rota que funcionou. Rodada causada por brief incompleto: `corrigido` com a `--licao` do que faltou e SEM `--erro` (nao conta contra o modelo).
 - `--achados N --confirmados M`: so em revisao; e isso que decide Sonnet ou Opus como revisor.
 - Linha `AVISO:` na resposta (esforco caro, tarefa grande, candidata ao experimento): aplique na PROXIMA tarefa.
 

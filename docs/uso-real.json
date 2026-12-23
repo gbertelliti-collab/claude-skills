@@ -4,11 +4,11 @@
     "ate": "2026-12-23",
     "dias": 32
   },
-  "tarefas": 2071,
+  "tarefas": 2072,
   "sessoes": 24,
   "projetos": 18,
   "resultado": {
-    "de_primeira": 1745,
+    "de_primeira": 1746,
     "corrigido": 298,
     "falhou": 25,
     "escalado": 3
@@ -24,10 +24,10 @@
       "respostas_mediana": 8
     },
     "sonnet": {
-      "tarefas": 1420,
-      "de_primeira": 1191,
-      "saida_mediana": 15586,
-      "contexto_mediano": 116539,
+      "tarefas": 1421,
+      "de_primeira": 1192,
+      "saida_mediana": 15593,
+      "contexto_mediano": 116582,
       "respostas_mediana": 15
     },
     "opus": {
@@ -65,16 +65,17 @@
         ]
       },
       "falhou": 3,
-      "corrigido": 123
+      "escalado": 1,
+      "corrigido": 122
     },
     {
       "tipo": "revisao",
-      "tarefas": 307,
-      "de_primeira": 306,
+      "tarefas": 308,
+      "de_primeira": 307,
       "por_modelo": {
         "sonnet": [
-          144,
-          144
+          145,
+          145
         ],
         "opus": [
           161,
@@ -86,6 +87,7 @@
         ]
       },
       "falhou": 0,
+      "escalado": 0,
       "corrigido": 1
     },
     {
@@ -107,7 +109,8 @@
         ]
       },
       "falhou": 2,
-      "corrigido": 7
+      "escalado": 1,
+      "corrigido": 6
     },
     {
       "tipo": "leitura",
@@ -128,7 +131,8 @@
         ]
       },
       "falhou": 7,
-      "corrigido": 5
+      "escalado": 1,
+      "corrigido": 4
     },
     {
       "tipo": "teste",
@@ -149,6 +153,7 @@
         ]
       },
       "falhou": 4,
+      "escalado": 0,
       "corrigido": 38
     },
     {
@@ -170,6 +175,7 @@
         ]
       },
       "falhou": 1,
+      "escalado": 0,
       "corrigido": 35
     },
     {
@@ -187,6 +193,7 @@
         ]
       },
       "falhou": 0,
+      "escalado": 0,
       "corrigido": 31
     },
     {
@@ -204,6 +211,7 @@
         ]
       },
       "falhou": 1,
+      "escalado": 0,
       "corrigido": 23
     },
     {
@@ -225,6 +233,7 @@
         ]
       },
       "falhou": 2,
+      "escalado": 0,
       "corrigido": 25
     },
     {
@@ -242,6 +251,7 @@
         ]
       },
       "falhou": 4,
+      "escalado": 0,
       "corrigido": 9
     },
     {
@@ -259,6 +269,7 @@
         ]
       },
       "falhou": 0,
+      "escalado": 0,
       "corrigido": 1
     },
     {
@@ -276,6 +287,7 @@
         ]
       },
       "falhou": 0,
+      "escalado": 0,
       "corrigido": 1
     },
     {
@@ -293,6 +305,7 @@
         ]
       },
       "falhou": 1,
+      "escalado": 0,
       "corrigido": 2
     },
     {
@@ -306,13 +319,14 @@
         ]
       },
       "falhou": 0,
+      "escalado": 0,
       "corrigido": 0
     }
   ],
   "custo": {
     "sessoes": 24,
-    "agentes": 2248,
-    "respostas": 147175,
+    "agentes": 2250,
+    "respostas": 147244,
     "por_modelo": {
       "fable": {
         "agentes": 37,
@@ -320,13 +334,13 @@
         "pct": 9.61
       },
       "opus": {
-        "agentes": 685,
-        "respostas": 103838,
+        "agentes": 686,
+        "respostas": 103893,
         "pct": 79.82
       },
       "sonnet": {
-        "agentes": 1350,
-        "respostas": 35664,
+        "agentes": 1351,
+        "respostas": 35678,
         "pct": 10.49
       },
       "haiku": {
@@ -337,15 +351,15 @@
     },
     "por_componente": {
       "entrada": 0.01,
-      "leitura_cache": 40.12,
+      "leitura_cache": 40.11,
       "escrita_cache": 38.01,
       "saida": 21.87
     },
     "por_papel": {
       "chefe": {
         "agentes": 24,
-        "respostas": 35423,
-        "pct": 32.06
+        "respostas": 35472,
+        "pct": 32.09
       },
       "orq-leitor": {
         "agentes": 283,
@@ -355,7 +369,7 @@
       "orq-executor": {
         "agentes": 1138,
         "respostas": 44276,
-        "pct": 18.6
+        "pct": 18.59
       },
       "orq-designer": {
         "agentes": 101,
@@ -363,14 +377,14 @@
         "pct": 15.7
       },
       "orq-revisor": {
-        "agentes": 269,
-        "respostas": 7445,
-        "pct": 4.5
+        "agentes": 271,
+        "respostas": 7465,
+        "pct": 4.51
       },
       "orq-mestre": {
         "agentes": 99,
         "respostas": 16992,
-        "pct": 15.39
+        "pct": 15.38
       },
       "orq-engenheiro": {
         "agentes": 12,
@@ -396,15 +410,15 @@
     "por_andar": {
       "0": {
         "agentes": 24,
-        "pct": 32.06
+        "pct": 32.09
       },
       "1": {
-        "agentes": 1519,
-        "pct": 49.99
+        "agentes": 1521,
+        "pct": 49.97
       },
       "2": {
         "agentes": 705,
-        "pct": 17.95
+        "pct": 17.93
       },
       "3+": {
         "agentes": 0,
@@ -417,7 +431,7 @@
     }
   },
   "por_esforco": {
-    "tarefas": 1989,
+    "tarefas": 1990,
     "pares": [
       {
         "modelo": "opus",
@@ -425,17 +439,17 @@
         "tarefas": 344,
         "de_primeira": 286,
         "respostas_mediana": 81,
-        "custo_vezes_sonnet": 16.29,
+        "custo_vezes_sonnet": 16.28,
         "custo_pct": 54.48
       },
       {
         "modelo": "sonnet",
         "effort": "medium",
-        "tarefas": 1336,
-        "de_primeira": 1122,
+        "tarefas": 1337,
+        "de_primeira": 1123,
         "respostas_mediana": 15,
         "custo_vezes_sonnet": 1.0,
-        "custo_pct": 17.69
+        "custo_pct": 17.7
       },
       {
         "modelo": "opus",
@@ -443,7 +457,7 @@
         "tarefas": 53,
         "de_primeira": 42,
         "respostas_mediana": 142,
-        "custo_vezes_sonnet": 33.92,
+        "custo_vezes_sonnet": 33.89,
         "custo_pct": 16.54
       },
       {
@@ -452,7 +466,7 @@
         "tarefas": 25,
         "de_primeira": 19,
         "respostas_mediana": 27,
-        "custo_vezes_sonnet": 14.81,
+        "custo_vezes_sonnet": 14.8,
         "custo_pct": 5.48
       },
       {
@@ -461,7 +475,7 @@
         "tarefas": 62,
         "de_primeira": 58,
         "respostas_mediana": 49,
-        "custo_vezes_sonnet": 7.4,
+        "custo_vezes_sonnet": 7.39,
         "custo_pct": 3.96
       },
       {

@@ -52,6 +52,19 @@ class TestRotaVersao(Base):
         self.grava("debug", "sonnet", "de_primeira", brief=3, versao=V56)
         self.nova_chance()
 
+    def test_registro_novo_sem_versao_conta_como_atual(self):
+        # registrar com --tipo/--modelo (sem transcript) nao grava versao: a falha de hoje tem que valer
+        self.grava("texto", "sonnet", "de_primeira", brief=3, versao=V56)
+        self.grava("debug", "sonnet", "falhou", n=4, brief=3)
+        self.confere(self.ficha_json("debug"), "opus", 3, "medium")
+
+    def test_sem_versao_so_conta_como_atual_depois_da_primeira_da_versao(self):
+        self.velhas_falhas()
+        self.grava("texto", "sonnet", "de_primeira", brief=3, versao=V56)
+        self.grava("debug", "sonnet", "de_primeira", n=3, brief=3)
+        r = self.ficha_json("debug")   # 4 velhas ruins + 3 novas boas: o balde inteiro nao reprova a 5.6
+        self.assertEqual(r["modelo"], "sonnet", r["motivo"])
+
     def test_aprovacao_antiga_continua_valendo(self):
         self.grava("debug", "sonnet", "de_primeira", n=6, brief=3, versao=V55)
         self.grava("debug", "sonnet", "corrigido", n=2, brief=3, versao=V56)
@@ -81,6 +94,15 @@ class TestRotaVersao(Base):
         self.grava("texto", "haiku", "de_primeira", n=4, brief=3, versao=H55)
         self.grava("texto", "haiku", "corrigido", n=2, brief=3, versao=H55, erros=["borda"], classes=["borda"])
         self.assertEqual(self.ficha_json("texto")["modelo"], "sonnet")
+
+    def test_revisao_e_coordenacao_nao_descem_por_passar_de_primeira(self):
+        # revisao quase sempre "passa de primeira", tenha achado o defeito ou nao
+        self.grava("revisao", "haiku", "de_primeira", n=9, brief=2, versao=H55)
+        self.confere(self.ficha_json("revisao"), "sonnet", 2, "medium")
+        self.grava("coordenacao", "sonnet", "de_primeira", n=9, brief=3, versao=V56)
+        self.confere(self.ficha_json("coordenacao"), "opus", 3, "high")
+        self.grava("dados-sql", "haiku", "de_primeira", n=9, brief=3, versao=H55)   # aqui o ACEITE pega o erro
+        self.confere(self.ficha_json("dados-sql"), "haiku", 3, "high")
 
     def test_modelo_sem_versao_nenhuma(self):
         self.velhas_falhas()

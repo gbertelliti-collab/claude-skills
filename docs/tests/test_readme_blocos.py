@@ -39,6 +39,38 @@ CUSTO_PT = [
 ]
 
 
+class Escalado(unittest.TestCase):
+    """Tarefa que subiu de modelo nao foi corrigida pelo mesmo operario: a frase separa as duas."""
+
+    def textos(self, escalado):
+        d = dados_exemplo()
+        d["resultado"]["corrigido"] -= escalado
+        d["resultado"]["escalado"] = escalado
+        for t in d["por_tipo"]:
+            if t["tipo"] == "edicao-logica":
+                t["corrigido"] -= escalado
+                t["escalado"] = escalado
+        return rb.blocos(d, "pt")["tipos-texto"], rb.blocos(d, "en")["tipos-texto"]
+
+    def test_escalada_sai_separada_da_correcao(self):
+        pt, en = self.textos(3)
+        self.assertIn("das 25 que não passaram de primeira, 20 o próprio operário corrigiu em até 2 rodadas, "
+                      "3 subiram para um modelo maior e 2 o chefe terminou.", pt)
+        self.assertIn("das outras 21, 17 o próprio operário corrigiu, 3 subiram para um modelo maior e 1 o chefe", pt)
+        self.assertIn("the worker itself fixed 20 within 2 correction rounds, 3 went to a bigger model and the lead "
+                      "finished 2.", en)
+
+    def test_uma_so_no_singular_e_nenhuma_nao_aparece(self):
+        self.assertIn(", 1 subiu para um modelo maior e 2 o chefe", self.textos(1)[0])
+        self.assertNotIn("modelo maior", self.textos(0)[0])
+
+    def test_retrato_publicado_fecha_a_conta(self):
+        r = dados_reais()["resultado"]
+        self.assertEqual(sum(r.values()), dados_reais()["tarefas"])
+        for t in dados_reais()["por_tipo"]:
+            self.assertEqual(t["tarefas"], t["de_primeira"] + t["corrigido"] + t["escalado"] + t["falhou"], t["tipo"])
+
+
 class Formatos(unittest.TestCase):
     def test_periodo(self):
         casos = [

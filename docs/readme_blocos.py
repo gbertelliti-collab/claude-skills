@@ -107,7 +107,7 @@ def imagem(nome, alt, idioma="pt", estreito=False):
 def _soma(d, tipos):
     t = p = 0
     hk_t = hk_p = 0
-    outras = corr = falh = 0
+    corr = falh = esc = 0
     for r in d["por_tipo"]:
         if r["tipo"] not in tipos:
             continue
@@ -115,11 +115,12 @@ def _soma(d, tipos):
         p += r["de_primeira"]
         corr += r.get("corrigido", 0)
         falh += r.get("falhou", 0)
+        esc += r.get("escalado", 0)
         h = r.get("por_modelo", {}).get("haiku")
         if h:
             hk_p += h[0]
             hk_t += h[1]
-    return dict(t=t, p=p, hk_t=hk_t, hk_p=hk_p, corr=corr, falh=falh)
+    return dict(t=t, p=p, hk_t=hk_t, hk_p=hk_p, corr=corr, falh=falh, esc=esc)
 
 
 def _tipos_texto(d, idioma):
@@ -131,6 +132,13 @@ def _tipos_texto(d, idioma):
 
     def n(v):
         return milhar(v, idioma)
+
+    def subiram(v):   # a tarefa que passou para um modelo maior nao foi corrigida pelo mesmo operario
+        if not v:
+            return ""
+        if pt:
+            return ", %s %s para um modelo maior" % (n(v), "subiu" if v == 1 else "subiram")
+        return ", %s went to a bigger model" % n(v)
 
     itens = []
     if ler["t"]:
@@ -148,25 +156,28 @@ def _tipos_texto(d, idioma):
         if pt:
             s = "- **Escrever código (edição lógica e front):** %s de %s passaram de primeira" % (n(cod["p"]), n(cod["t"]))
             if outras:
-                s += "; das outras %s, %s o próprio operário corrigiu e %s o chefe terminou" % (
-                    n(outras), n(cod["corr"]), n(cod["falh"]))
+                s += "; das outras %s, %s o próprio operário corrigiu%s e %s o chefe terminou" % (
+                    n(outras), n(cod["corr"]), subiram(cod["esc"]), n(cod["falh"]))
         else:
             s = "- **Writing code (logic edits and front end):** %s of %s passed on the first check" % (
                 n(cod["p"]), n(cod["t"]))
             if outras:
-                s += "; of the other %s, the worker itself fixed %s and the lead finished %s" % (
-                    n(outras), n(cod["corr"]), n(cod["falh"]))
+                s += "; of the other %s, the worker itself fixed %s%s and the lead finished %s" % (
+                    n(outras), n(cod["corr"]), subiram(cod["esc"]), n(cod["falh"]))
         itens.append(s + ".")
     falhou = res.get("falhou", 0)
     nao = d.get("tarefas", sum(res.values())) - res.get("de_primeira", 0)
-    corrigido = nao - falhou  # tudo que nao e de_primeira nem falhou (corrigido, escalado)
+    escalado = res.get("escalado", 0)
+    corrigido = nao - falhou - escalado
     if nao:
         if pt:
             s = ("- **No total:** das %s que não passaram de primeira, %s o próprio operário corrigiu "
-                 "em até %d rodadas e %s o chefe terminou.") % (n(nao), n(corrigido), rod, n(falhou))
+                 "em até %d rodadas%s e %s o chefe terminou.") % (
+                     n(nao), n(corrigido), rod, subiram(escalado), n(falhou))
         else:
             s = ("- **Overall:** of the %s that did not pass first time, the worker itself fixed %s "
-                 "within %d correction rounds and the lead finished %s.") % (n(nao), n(corrigido), rod, n(falhou))
+                 "within %d correction rounds%s and the lead finished %s.") % (
+                     n(nao), n(corrigido), rod, subiram(escalado), n(falhou))
         itens.append(s)
     return "\n".join(itens)
 

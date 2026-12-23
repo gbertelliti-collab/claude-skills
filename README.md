@@ -51,7 +51,7 @@ Tudo abaixo saiu do registro do próprio motor e dos transcripts do Claude Code,
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/numeros-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/numeros-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/numeros-claro-estreito.svg">
-  <img alt="2.071 tarefas delegadas, 84% aprovadas de primeira, 25 voltaram para o chefe, 11% do custo nos agentes Haiku e Sonnet" src="docs/img/numeros-claro.svg" width="100%">
+  <img alt="2.072 tarefas delegadas, 84% aprovadas de primeira, 25 voltaram para o chefe, 11% do custo nos agentes Haiku e Sonnet" src="docs/img/numeros-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-numeros:fim -->
@@ -64,16 +64,16 @@ Tudo abaixo saiu do registro do próprio motor e dos transcripts do Claude Code,
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/tipos-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/tipos-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/tipos-claro-estreito.svg">
-  <img alt="Resultado por tipo de tarefa: edição lógica 352 de 478 de primeira; revisão 306 de 307 de primeira; pesquisa web 274 de 283 de primeira; leitura 196 de 208 de primeira; teste 144 de 186 de primeira; front 124 de 160 de primeira; coordenação 106 de 137 de primeira; design 69 de 93 de primeira; debug 58 de 71 de primeira; busca 21 de 22 de primeira; edição mecânica 15 de 16 de primeira; texto 12 de 15 de primeira; dados e SQL 9 de 9 de primeira; outro tipo 59 de 86 de primeira" src="docs/img/tipos-claro.svg" width="100%">
+  <img alt="Resultado por tipo de tarefa: edição lógica 352 de 478 de primeira; revisão 307 de 308 de primeira; pesquisa web 274 de 283 de primeira; leitura 196 de 208 de primeira; teste 144 de 186 de primeira; front 124 de 160 de primeira; coordenação 106 de 137 de primeira; design 69 de 93 de primeira; debug 58 de 71 de primeira; busca 21 de 22 de primeira; edição mecânica 15 de 16 de primeira; texto 12 de 15 de primeira; dados e SQL 9 de 9 de primeira; outro tipo 59 de 86 de primeira" src="docs/img/tipos-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-tipos:fim -->
 
 <!-- uso-real:tipos-texto:inicio -->
 
-- **Ler, pesquisar e revisar:** 797 de 820 tarefas passaram de primeira; o Haiku recebeu 109 delas e passou 102 de primeira.
-- **Escrever código (edição lógica e front):** 476 de 638 passaram de primeira; das outras 162, 158 o próprio operário corrigiu e 4 o chefe terminou.
-- **No total:** das 326 que não passaram de primeira, 301 o próprio operário corrigiu em até 6 rodadas e 25 o chefe terminou.
+- **Ler, pesquisar e revisar:** 798 de 821 tarefas passaram de primeira; o Haiku recebeu 109 delas e passou 102 de primeira.
+- **Escrever código (edição lógica e front):** 476 de 638 passaram de primeira; das outras 162, 157 o próprio operário corrigiu, 1 subiu para um modelo maior e 4 o chefe terminou.
+- **No total:** das 326 que não passaram de primeira, 298 o próprio operário corrigiu em até 6 rodadas, 3 subiram para um modelo maior e 25 o chefe terminou.
 
 <!-- uso-real:tipos-texto:fim -->
 
@@ -84,7 +84,7 @@ Ler, pesquisar e revisar é o que mais vale delegar. Escrever código é onde a 
 | modelo | tarefas | de primeira | respostas por tarefa | saída por tarefa | contexto máximo |
 |---|---:|---:|---:|---:|---:|
 | Haiku | 146 | 132 (90%) | 8 | 14 mil tokens | 102 mil |
-| Sonnet | 1.420 | 1.191 (84%) | 15 | 16 mil tokens | 117 mil |
+| Sonnet | 1.421 | 1.192 (84%) | 15 | 16 mil tokens | 117 mil |
 | Opus | 466 | 392 (84%) | 79 | 108 mil tokens | 360 mil |
 | Fable | 32 | 24 (75%) | 29 | 74 mil tokens | 256 mil |
 
@@ -104,7 +104,7 @@ Cada célula é "passaram de primeira / tarefas".
 | tipo | Haiku | Sonnet | Opus | Fable |
 |---|---:|---:|---:|---:|
 | edição lógica | 12 / 14 | 326 / 436 | 14 / 28 | |
-| revisão | | 144 / 144 | 161 / 162 | 1 / 1 |
+| revisão | | 145 / 145 | 161 / 162 | 1 / 1 |
 | pesquisa web | 27 / 29 | 246 / 253 | 1 / 1 | |
 | leitura | 68 / 72 | 127 / 135 | 1 / 1 | |
 | teste | 3 / 5 | 139 / 173 | 0 / 6 | |
@@ -130,16 +130,16 @@ Cada célula é "passaram de primeira / tarefas".
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/img/custo-escuro-estreito.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/custo-escuro.svg">
   <source media="(max-width: 600px)" srcset="docs/img/custo-claro-estreito.svg">
-  <img alt="Parcela dos agentes e parcela do custo por modelo: Opus 30,5% dos agentes e 79,8% do custo; Sonnet 60,1% dos agentes e 10,5% do custo; Fable 1,6% dos agentes e 9,6% do custo; Haiku 7,8% dos agentes e 0,1% do custo" src="docs/img/custo-claro.svg" width="100%">
+  <img alt="Parcela dos agentes e parcela do custo por modelo: Opus 30,5% dos agentes e 79,8% do custo; Sonnet 60,0% dos agentes e 10,5% do custo; Fable 1,6% dos agentes e 9,6% do custo; Haiku 7,8% dos agentes e 0,1% do custo" src="docs/img/custo-claro.svg" width="100%">
 </picture>
 
 <!-- uso-real:img-custo:fim -->
 
 <!-- uso-real:custo-texto:inicio -->
 
-Medição do `custo.py` nas mesmas 24 sessões, inteiras: 2.248 agentes (os 24 chefes de sessão entram na conta) e 147.175 respostas.
+Medição do `custo.py` nas mesmas 24 sessões, inteiras: 2.250 agentes (os 24 chefes de sessão entram na conta) e 147.244 respostas.
 
-- **Haiku e Sonnet na conta:** os 1.526 agentes Haiku e Sonnet são 68% dos agentes e 11% do custo.
+- **Haiku e Sonnet na conta:** os 1.527 agentes Haiku e Sonnet são 68% dos agentes e 11% do custo.
 - **Reler ou escrever:** 78% do custo é reler contexto a cada resposta (40% leitura de cache, 38% escrita de cache); o que os modelos escrevem é 22%.
 - **Por papel:** os 24 chefes de sessão ficam com 32%; agentes genéricos (`general-purpose`), 7,8%; executores `orq-executor`, 19%; autores de tela `orq-designer`, 16%; revisores `orq-revisor`, 4,5%; mestres `orq-mestre`, 15%; engenheiros `orq-engenheiro`, 2,0%; leitores `orq-leitor`, 0,7%; agentes de workflow, 2,9%; agentes de fora do plugin, 0,4%.
 - **Simulação:** 20% menos respostas corta 20% do custo; encolher em 20 mil tokens o contexto inicial de cada agente corta 4,4%.
@@ -153,14 +153,14 @@ Dentro dos operários, o que mais pesa é o esforço. Custo por tarefa em relaç
 | modelo e esforço | tarefas | de primeira | respostas por tarefa | custo por tarefa | parcela do custo |
 |---|---:|---:|---:|---:|---:|
 | Opus em `xhigh` | 344 | 83% | 81 | 16x | 54% |
-| Sonnet em `medium` | 1.336 | 84% | 15 | 1x | 18% |
+| Sonnet em `medium` | 1.337 | 84% | 15 | 1x | 18% |
 | Opus em `max` | 53 | 79% | 142 | 34x | 17% |
 | Fable em `high` | 25 | 76% | 27 | 15x | 5,5% |
 | Opus em `high` | 62 | 94% | 49 | 7,4x | 4,0% |
 | Sonnet em `high` | 23 | 96% | 15 | 1,1x | 0,3% |
 | Haiku em `medium` | 144 | 90% | 8 | 0,07x | 0,1% |
 
-Só `xhigh` e `max`: 397 de 1.989 tarefas (20%) e 71% do custo dos operários.
+Só `xhigh` e `max`: 397 de 1.990 tarefas (20%) e 71% do custo dos operários.
 
 <!-- uso-real:esforco:fim -->
 
@@ -215,7 +215,7 @@ Em 30/11/2026 o registro tinha 862 tarefas. Das 412 novas, quase todas vieram de
 
 | o que o uso mostrou | o que o plugin faz agora |
 |---|---|
-| Num único dia, 91 despachos foram recusados pelo limite de 20 agentes por sessão do Claude Code. Um mestre insistiu 26 vezes e mais de 20 tarefas tiveram de ser anuladas. | `operarios.py vivos` conta os agentes que ainda estão rodando e o hook de despacho avisa quando faltam 2 vagas. Recusou, não se tenta de novo: espera uma entrega voltar. No modo god a planta divide a cota entre os mestres. |
+| Num único dia, 91 despachos foram recusados pelo limite de 20 agentes por sessão do Claude Code. Um mestre insistiu 26 vezes e mais de 20 tarefas tiveram de ser anuladas. | `operarios.py vivos` conta os agentes que ainda estão rodando e o hook de despacho avisa quando faltam 2 vagas. Recusou, não se tenta de novo: espera uma entrega voltar. |
 | 8 erros da semana foram a pasta comum largada sem compilar (até 17 minutos, travando as provas dos outros) ou a prova de queda vazando para outra frente. | Em pasta dividida, a prova de queda é por uma chave que desliga a mudança, pedida no brief, ou em cópia. Mudança grande nasce em arquivo novo e troca no fim. |
 | Na obra medida, os agentes com mais de 120 respostas eram 14% e levaram 60% do custo dos agentes: cada resposta relê um contexto que só cresce. Duas tarefas de tela pararam com 133 e 98 respostas quando a sessão caiu. | Tarefa comprida leva arquivo de notas no brief, e a continuação vai para um operário novo que lê as notas. O `registrar` avisa quando a tarefa fechou com 200 respostas ou mais. |
 | Na mesma obra, Opus e Fable como executores somaram 17% do custo, e o aviso de modelo maior saía uma única vez por tipo de tarefa na sessão inteira, que durou semanas. | O aviso sai uma vez por dia e traz o acerto e a saída de cada modelo no seu registro. |
@@ -291,7 +291,7 @@ Quando o trabalho se parte em 2 frentes que não se tocam e passa de umas 8 tare
 
 <!-- uso-real:modo-god-texto:inicio -->
 
-No uso real, 705 dos 2.248 agentes rodaram assim, no segundo andar (operário aberto por um mestre), e custaram 18% do total; os 99 mestres somaram 15%.
+No uso real, 705 dos 2.250 agentes rodaram assim, no segundo andar (operário aberto por um mestre), e custaram 18% do total; os 99 mestres somaram 15%.
 
 <!-- uso-real:modo-god-texto:fim -->
 
@@ -462,7 +462,7 @@ operarios: 276 tarefas, 231 de primeira, 41 corrigidas, 0 escaladas, 4 falharam,
 
 **Retomada automática.** O plugin traz um hook de início de sessão que só age depois que o contexto compacta ou a sessão é retomada: se a sessão já tinha despachado operários, ele devolve ao chefe a lista de quem ficou sem registro (o mesmo que `operarios.py retomar`). Sem operários, não imprime nada. Ele só lê os transcripts locais e precisa de Python 3 e de `sh` (no Windows, o Git Bash).
 
-**Aviso na hora do despacho.** Outro hook olha cada operário da skill no momento em que o chefe abre o agente e devolve um aviso curto quando o despacho foge das regras: sem `model`, descrição sem `[modelo:tipo]`, etiqueta que diz um modelo e `model` que diz outro, tarefa de escrita para o leitor ou o revisor, brief sem ACEITE, esforço `xhigh` ou `max` (pedido ou herdado da sessão), Opus ou Fable em execução quando a ficha manda um modelo menor, e experimento aberto para aquele tipo. O aviso chega ao chefe junto da resposta daquela chamada e **nunca bloqueia**: o operário roda do mesmo jeito e a correção vale para o próximo despacho. Os três últimos não se repetem a cada despacho. Agente que não é da skill (`Explore`, `general-purpose` sem etiqueta, agentes de outros plugins) passa sem nada: o script nem chama o Python. Para conferir um despacho na mão: `operarios.py despacho` com o JSON da chamada na entrada padrão.
+**Aviso na hora do despacho.** Outro hook olha cada operário da skill no momento em que o chefe abre o agente e devolve um aviso curto quando o despacho foge das regras: sem `model`, descrição sem `[modelo:tipo]`, etiqueta que diz um modelo e `model` que diz outro, tarefa de escrita para o leitor ou o revisor, brief sem ACEITE, esforço `xhigh` ou `max` (pedido, ou herdado da sessão por agente genérico em Opus ou Fable), Opus ou Fable em execução quando a ficha manda um modelo menor, e experimento aberto para aquele tipo. O aviso chega ao chefe junto da resposta daquela chamada e **nunca bloqueia**: o operário roda do mesmo jeito e a correção vale para o próximo despacho. Os três últimos não se repetem a cada despacho. Agente que não é da skill (`Explore`, `general-purpose` sem etiqueta, agentes de outros plugins) passa sem nada: o script nem chama o Python. Para conferir um despacho na mão: `operarios.py despacho` com o JSON da chamada na entrada padrão.
 
 ```text
 .claude-plugin/marketplace.json     o marketplace (gbertelli-skills)

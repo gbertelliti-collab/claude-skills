@@ -741,13 +741,13 @@ def cmd_conferir(args):
     if args.json:
         print(json.dumps(ags, ensure_ascii=False, indent=2))
     else:
-        print("%-10s %-8s %-14s %-26s %8s %8s %2s  %s" % (
-            "status", "pedido", "tipo", "reais", "saida", "ctx_max", "nv", "descricao"))
+        print("%-10s %-8s %-14s %-6s %-26s %8s %8s %2s  %s" % (
+            "status", "pedido", "tipo", "effort", "reais", "saida", "ctx_max", "nv", "descricao"))
         for a, nivel in arvore:
             reais = ",".join("%s x%d" % (k, v) for k, v in a["reais"].items()) or "-"
             pref = "" if nivel == 1 else "  " * (nivel - 1) + "└ "
-            print("%-10s %-8s %-14s %-26s %8d %8d %2d  %s" % (
-                a["status"], a["pedido"] or "-", (a["tipo"] or "-")[:14], reais[:26],
+            print("%-10s %-8s %-14s %-6s %-26s %8d %8d %2d  %s" % (
+                a["status"], a["pedido"] or "-", (a["tipo"] or "-")[:14], a.get("effort") or "-", reais[:26],
                 a["tokens_saida"], a["contexto_max"], a["profundidade"],
                 pref + a["descricao"][:60]))
         linha = "%d agentes: %d ok, %d DIVERGIU, %d herdou, %d sem dado" % (
@@ -760,6 +760,9 @@ def cmd_conferir(args):
             linha += ", %d bisnetos (PROIBIDO)" % B
         if cont["SEM-MODELO"] > 0:
             linha += ", %d sem modelo" % cont["SEM-MODELO"]
+        caros = len([a for a in ags if a.get("effort") in EFFORT_CARO])
+        if caros:
+            linha += ", %d em xhigh/max" % caros
         print(linha)
     return 3 if (cont["DIVERGIU"] or cont["ANDAR-3"] or cont["SEM-MODELO"]) else 0
 
@@ -2068,7 +2071,8 @@ def _gravar_atomico(path, conteudo):
 # ----------------------------------------------------------------------------
 # Agentes vivos (limite de agentes ao mesmo tempo)
 # ----------------------------------------------------------------------------
-LIMITE_AGENTES_PADRAO = 20   # o Claude Code recusa o despacho acima disso ("Concurrent subagent limit reached")
+# desde a 2.1.349 o Claude Code recusa despacho acima disso ("Concurrent subagent limit reached"); agente de workflow nao conta
+LIMITE_AGENTES_PADRAO = 64
 FOLGA_AGENTES = 2            # o aviso sai quando faltam ate 2 vagas
 VIVO_JANELA_S = 6 * 3600     # sem "finished" e parado ha mais que isso = resto de sessao que caiu
 AGENTE_LONGO = 200           # respostas a partir das quais o registrar avisa do custo
@@ -2085,8 +2089,9 @@ def limite_agentes():
 
 def agentes_vivos(sessao, agora=None):
     """Agentes da sessao que o Claude Code ainda nao marcou como terminados (meta.json sem
-    "finished": true) e com atividade nas ultimas VIVO_JANELA_S. Conta todos os andares e todo
-    tipo de agente, que e como o limite do Claude Code conta. Lista do mais recente pro mais parado.
+    "finished": true) e com atividade nas ultimas VIVO_JANELA_S. Olha so o primeiro nivel de
+    <sessao>/subagents/: os de workflow ficam em subpasta e nao contam no limite do Claude Code; os
+    operarios dos mestres ficam no primeiro nivel e contam. Lista do mais recente pro mais parado.
     None = nao da pra saber (sem sessao, sem agentes, ou versao que nao grava "finished")."""
     if not sessao:
         return None
@@ -2101,22 +2106,25 @@ def agentes_vivos(sessao, agora=None):
         sub = os.path.join(proj, sessao, "subagents")
         if not os.path.isdir(sub):
             continue
-        for raiz, _dirs, arqs in os.walk(sub):
-            for nome in arqs:
-                if not (nome.startswith("agent-") and nome.endswith(".meta.json")):
-                    continue
-                if nome in vistos:
-                    continue
-                vistos.add(nome)
-                mp = os.path.join(raiz, nome)
+        try:
+            arqs = os.listdir(sub)
+        except OSError:
+            continue
+        for nome in arqs:
+            if not (nome.startswith("agent-") and nome.endswith(".meta.json")):
+                continue
+            if nome in vistos:
+                continue
+            vistos.add(nome)
+            mp = os.path.join(sub, nome)
+            try:
+                mt = os.stat(mp[:-len(".meta.json")] + ".jsonl").st_mtime
+            except OSError:
                 try:
-                    mt = os.stat(mp[:-len(".meta.json")] + ".jsonl").st_mtime
+                    mt = os.stat(mp).st_mtime
                 except OSError:
-                    try:
-                        mt = os.stat(mp).st_mtime
-                    except OSError:
-                        continue
-                (recentes if agora - mt <= VIVO_JANELA_S else antigos).append((mt, mp))
+                    continue
+            (recentes if agora - mt <= VIVO_JANELA_S else antigos).append((mt, mp))
     if not recentes and not antigos:
         return None
     marca = False   # esta versao do Claude Code grava "finished"?
@@ -2260,6 +2268,24 @@ def avaliar_despacho(d, regs=None):
     modelo = mod.lower() if isinstance(mod, str) and mod else None
     prompt = ti.get("prompt")
     prompt = prompt if isinstance(prompt, str) else ""
+    cwd = d.get("cwd")
+    cwd = cwd if isinstance(cwd, str) and cwd else None
+    citado = []   # texto dos arquivos citados no prompt; so e lido se o prompt sozinho nao bastar
+
+    def _do_arquivo():
+        if not citado:
+            try:
+                citado.append("\n".join(c for _p, c in arquivos_citados(prompt, cwd)))
+            except Exception:
+                citado.append("")
+        return _sem_acento(citado[0])
+
+    def _brief_tem(chaves):
+        if any(k in _sem_acento(prompt) for k in chaves):
+            return True
+        arq = _do_arquivo()
+        return any(k in arq for k in chaves)
+
     av = []
     if modelo is None:
         av.append("sem model: passe model explicito (haiku, sonnet ou opus) em todo despacho")
@@ -2275,7 +2301,7 @@ def avaliar_despacho(d, regs=None):
         av.append("%s nao grava arquivo: tarefa de %s vai pra %s" % (
             papel, tag_tipo, "orq-designer" if tag_tipo == "design" else "orq-executor"))
     # executor sem etiqueta valida: o papel ja diz que a tarefa escreve
-    if (escrita or (papel == "orq-executor" and tag_tipo not in TIPOS)) and "aceite" not in prompt.lower():
+    if (escrita or (papel == "orq-executor" and tag_tipo not in TIPOS)) and not _brief_tem(("aceite",)):
         av.append("brief sem ACEITE: escreva o comando ou a checagem que voce vai rodar na conferencia")
     efetivo = modelo if modelo is not None else tag_modelo
     valido = tag_tipo in TIPOS
@@ -2306,10 +2332,10 @@ def avaliar_despacho(d, regs=None):
             av.append("orq-executor nao abre skill de design: design vai pra orq-designer (papel nao "
                       "existe na sessao: general-purpose opus com a ordem de ler o agents/orq-designer.md "
                       "do plugin orquestrador)")
-        if not any(k in pn for k in ("print", "screenshot", "captura")):
+        if not _brief_tem(("print", "screenshot", "captura")):
             av.append("brief de design sem prova por print: o ACEITE e o print em desktop e celular, "
                       "visto pelo chefe ao lado da referencia")
-        if not any(k in pn for k in ("referencia", "previa", "design.md", "mockup", "figma", "doop", "prototipo")):
+        if not _brief_tem(("referencia", "previa", "design.md", "mockup", "figma", "doop", "prototipo")):
             av.append("brief de design sem referencia visual: aponte a previa aprovada, o DESIGN.md (do projeto "
                       "ou de um projeto anterior do dono) ou o print de referencia (caminho do arquivo)")
     if (tag_tipo == "front" and _RE_PARECE_DESIGN.search(dn + " " + pn[:800])
@@ -2354,7 +2380,36 @@ def avaliar_despacho(d, regs=None):
                       "do tipo for das mais mecanicas, despache nela e registre com --experimento."
                       % (tag_tipo, ex["modelo"], ex["brief"], ex["feitos"], ex["meta"]))
             _marcar_avisou(sessao, "exp:%s" % tag_tipo)
+    for chave, msg in _avisos_effort(d, ti, sessao, papel, tag_tipo, efetivo):
+        if len(av) < 6 and not _ja_avisou(sessao, chave):
+            av.append(msg)
+            _marcar_avisou(sessao, chave)
     return av[:6]
+
+
+def _avisos_effort(d, ti, sessao, papel, tag_tipo, efetivo):
+    """[(chave, aviso)] sobre o esforco do despacho. A variavel de ambiente vence os outros dois."""
+    env = (os.environ.get("CLAUDE_CODE_EFFORT_LEVEL") or "").strip().lower()
+    if env in EFFORTS:
+        return [("env-effort", "CLAUDE_CODE_EFFORT_LEVEL=%s no ambiente vence o effort de todo operario: o "
+                               "esforco da ficha e o do papel nao valem nesta sessao" % env)]
+    out = []
+    dia = time.strftime("%Y-%m-%d")
+    fam = next((f for f in ("haiku", "sonnet", "opus", "fable") if efetivo and f in efetivo), None)
+    effort = ti.get("effort")
+    if effort in EFFORT_CARO:
+        out.append(("ef:%s:%s" % (tag_tipo, dia),
+                    "effort %s: acima de high o gasto sobe de 2,5 a 3 vezes por 1 a 3 pontos de acerto. Se "
+                    "nao foi ordem do usuario, use %s" % (effort, effort_padrao(tag_tipo, fam) or
+                                                          "high ou menos")))
+    s = d.get("effort")
+    nivel = s.get("level") if isinstance(s, dict) else None
+    if (not papel.startswith("orq-") and fam in ("opus", "fable") and effort in (None, "")
+            and nivel in EFFORT_CARO):
+        out.append(("herda:%s" % dia,
+                    "agente generico sem effort herda o %s desta sessao: passe effort %s, ou use um papel "
+                    "orq-* (que ja traz o dele)" % (nivel, effort_padrao(tag_tipo, fam))))
+    return out
 
 
 def _despacho(args):

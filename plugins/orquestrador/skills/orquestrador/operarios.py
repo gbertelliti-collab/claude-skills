@@ -61,7 +61,8 @@ EFFORTS = ["low", "medium", "high", "xhigh", "max"]
 # Esforco (effort) de cada operario. Agente aberto sem effort herda o de quem o abriu ou, se e do mesmo
 # modelo da sessao, o nivel da sessao: em uso real, 73% do custo dos operarios foi modelo maior em xhigh/max
 # que ninguem pediu. Por isso a rota traz sempre um effort, e acima de high nunca sai daqui.
-EFFORT_MODELO = {"haiku": "medium", "sonnet": "medium", "opus": "medium", "fable": "high"}
+# Haiku em high: na bancada custou o mesmo que medium e foi o unico que seguiu o formato pedido em todas as rodadas.
+EFFORT_MODELO = {"haiku": "high", "sonnet": "medium", "opus": "medium", "fable": "high"}
 EFFORT_JUIZO = {"design", "coordenacao", "revisao"}   # sem checagem executavel que pegue o erro
 EFFORT_CARO = ("xhigh", "max")
 ESCADA = ["haiku", "sonnet", "opus"]   # roteamento; "chefe" e so o destino final

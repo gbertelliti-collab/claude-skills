@@ -29,6 +29,7 @@ CUSTO_PY = os.path.join(RAIZ, "plugins", "orquestrador", "skills", "orquestrador
 
 MODELOS = ["haiku", "sonnet", "opus", "fable"]
 MIN_LINHA = 4  # tipo com menos tarefas que isto entra em "outros tipos"
+MIN_ESFORCO = 10  # par modelo+esforco com menos tarefas que isto fica fora da tabela
 LARGO, ESTREITO = 840, 420
 
 FONTE = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
@@ -44,7 +45,7 @@ TXT = {
         banner_olho="PLUGIN DO CLAUDE CODE",
         banner_frase=["Um chefe que pensa e confere, operários baratos", "que leem e digitam, e uma ficha que aprende",
                       "quem deve receber a próxima tarefa."],
-        banner_selos=["5 skills", "5 agentes", "motor em Python puro"],
+        banner_selos=["5 skills", "6 agentes", "motor em Python puro"],
         chefe="chefe", chefe_sub="a sessão: decide e confere",
         papeis=[("leitor", "Haiku"), ("executor", "Sonnet"), ("revisor", "Sonnet")],
         ficha_faixa="ficha: 1 linha por tarefa, e a rota se ajusta",
@@ -77,7 +78,7 @@ TXT = {
         banner_olho="CLAUDE CODE PLUGIN",
         banner_frase=["A lead that thinks and checks, cheap workers", "that read and type, and a scorecard that learns",
                       "who should get the next task."],
-        banner_selos=["5 skills", "5 agents", "pure Python engine"],
+        banner_selos=["5 skills", "6 agents", "pure Python engine"],
         chefe="lead", chefe_sub="the session: decides and checks",
         papeis=[("reader", "Haiku"), ("executor", "Sonnet"), ("reviewer", "Sonnet")],
         ficha_faixa="scorecard: 1 line per task, and the route adjusts",
@@ -115,6 +116,35 @@ TXT = {
 def _mediana(valores):
     valores = [v for v in valores if v]
     return int(statistics.median(valores)) if valores else 0
+
+
+def coletar_esforco(linhas):
+    """Acerto e custo por modelo e esforco REAL. So razao e parcela: valor em dinheiro nao sai daqui.
+
+    O registro so tem `custo_usd` e o esforco real depois do `operarios.py completar`
+    (ou do `registrar` novo); linha sem os dois fica fora da conta."""
+    com = [r for r in linhas if r.get("custo_usd") and r.get("effort") and r["modelo"] in MODELOS]
+    total = sum(r["custo_usd"] for r in com)
+    base = [r["custo_usd"] for r in com if r["modelo"] == "sonnet"]
+    if not com or not base:
+        return None
+    base = statistics.median(base)
+    grupos = collections.defaultdict(list)
+    for r in com:
+        grupos[(r["modelo"], r["effort"])].append(r)
+    pares = []
+    for (modelo, effort), g in grupos.items():
+        if len(g) < MIN_ESFORCO:
+            continue
+        pares.append({
+            "modelo": modelo, "effort": effort, "tarefas": len(g),
+            "de_primeira": sum(1 for r in g if r["resultado"] == "de_primeira"),
+            "respostas_mediana": _mediana([r.get("respostas") for r in g]),
+            "custo_vezes_sonnet": round(statistics.median([r["custo_usd"] for r in g]) / base, 2),
+            "custo_pct": round(100.0 * sum(r["custo_usd"] for r in g) / total, 2),
+        })
+    pares.sort(key=lambda p: -p["custo_pct"])
+    return {"tarefas": len(com), "pares": pares}
 
 
 def coletar():
@@ -194,6 +224,9 @@ def coletar():
         "por_tipo": por_tipo,
         "custo": custo,
     }
+    esforco = coletar_esforco(linhas)
+    if esforco:
+        dados["por_esforco"] = esforco
     with io.open(DADOS, "w", encoding="utf-8", newline="\n") as f:
         json.dump(dados, f, ensure_ascii=False, indent=2)
         f.write("\n")

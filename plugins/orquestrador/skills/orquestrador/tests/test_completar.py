@@ -163,7 +163,7 @@ class TestCompletar(Base):
         self.escreve(self.linha("a1") + "\n")
         nova = self.linha("nova", {"agente": "agent-novo", "sessao": "sessao-y"})
 
-        def medir(jsonl):
+        def medir(jsonl, desde=None, ate=None):
             with io.open(self.registro, "a", encoding="utf-8", newline="") as f:
                 f.write(nova + "\n")
             return {"custo_usd": 0.014}

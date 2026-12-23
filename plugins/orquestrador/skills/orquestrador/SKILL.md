@@ -136,7 +136,7 @@ O operario nao conhece a conversa, o projeto nem a sua decisao: tudo que ele pre
 | revisao | `orquestrador:orq-revisor` |
 | coordenacao (so no modo god) | `orquestrador:orq-mestre`, `orquestrador:orq-engenheiro` |
 
-- Em TODA chamada: `model` (alias da ficha: `haiku`, `sonnet`, `opus`), `effort` (o da ficha) e `description` = `[modelo:tipo] resumo`, unica na sessao (o `registrar --agente` e o `conferir` usam). A ferramenta nao aceita `effort`? Siga sem: o papel traz o dele.
+- Em TODA chamada: `model` e `effort` da ficha, e `description` = `[modelo:tipo] resumo`, unica na sessao (o `registrar --agente` e o `conferir` usam). Trocou o modelo da ficha, troque o `effort` junto: Opus em design, coordenacao e revisao = `high`; no resto, `medium`. A ferramenta nao aceita `effort`? Siga sem: o papel traz o dele.
 - Independentes na mesma mensagem, em background; espere a notificacao, nao leia o arquivo de saida. (Mestre do modo god despacha em primeiro plano: `modo-god.md`.)
 - O plugin confere cada despacho na hora e, se algo faltar, chega uma linha `orquestrador: aviso sobre o despacho`. Nao bloqueia: o operario ja esta rodando. Aplique no proximo e, se o aviso muda a entrega (brief sem ACEITE), mande o que faltou por SendMessage. `ORQ_SEM_AVISO_DESPACHO=1` desliga.
 - Papel `orq-*` nao existe na sessao? `general-purpose` com o mesmo `model` e `effort` e a ordem de ler `agents/orq-<papel>.md` do plugin.
@@ -153,7 +153,7 @@ O operario nao conhece a conversa, o projeto nem a sua decisao: tudo que ele pre
 - Arquivos tocados x ESCOPO (`git diff --name-only`); fora do escopo e revertido ou explicado.
 - FEITO_COM_RESSALVA, TRAVADO e PARCIAL = nao passou (passo 7). FALTA_CONTEXTO = o chefe decide e reenvia; nao conta como rodada.
 - Tela: print em desktop e celular visto por voce. Pesquisa e leitura: confira por amostra 1 ou 2 afirmacoes que pesam na decisao. Fato mecanico (existe? compila? quantas?): 1 comando seu, nao um revisor.
-- Revisor independente quando ha JULGAMENTO em jogo: codigo nao trivial, ou dinheiro/folha/seguranca/migracao (ai com `opus`). Nunca o proprio executor. Ele revisa tambem as CORRECOES.
+- Revisor independente quando ha JULGAMENTO em jogo: codigo nao trivial, ou dinheiro/folha/acesso/seguranca/migracao (ai `opus` em `high`). Nunca o proprio executor. Ele revisa tambem as CORRECOES.
 - Cada achado do revisor voce reproduz ou le no codigo (CONFIRMADO/REFUTADO) antes de mandar corrigir. Revisao sem linha `VEREDITO:` falhou. Achado menor nao corrigido vai pro relatorio final.
 
 **7. Corrigir** (teto de 3 rodadas por tarefa):

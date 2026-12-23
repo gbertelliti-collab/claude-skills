@@ -14,7 +14,7 @@ from decimal import Decimal, ROUND_HALF_UP
 IMAGENS = ["banner", "numeros", "tipos", "custo", "ciclo", "modo-god"]
 LEIAMES = {"pt": "README.md", "en": "README.en.md"}
 NOMES = (["img-" + i for i in IMAGENS] +
-         ["periodo", "tipos-texto", "modelos", "tipo-modelo", "custo-texto", "modo-god-texto"])
+         ["periodo", "tipos-texto", "modelos", "tipo-modelo", "custo-texto", "esforco", "modo-god-texto"])
 
 MODELOS = ["haiku", "sonnet", "opus", "fable"]
 NOME_MODELO = {"haiku": "Haiku", "sonnet": "Sonnet", "opus": "Opus", "fable": "Fable"}
@@ -302,6 +302,44 @@ def _custo_texto(d, idioma):
     return topo + "\n\n" + "\n".join(itens)
 
 
+def _vezes(x, idioma):
+    """Custo relativo: 18x, 7,5x, 0,07x."""
+    v = Decimal(str(x))
+    s = str(_arred(x, 0 if v >= 10 else 1 if v >= 1 else 2))
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return (s.replace(".", ",") if idioma == "pt" else s) + "x"
+
+
+def _esforco(d, idioma):
+    pt = idioma == "pt"
+    e = d.get("por_esforco")
+    if not e or not e.get("pares"):
+        return ("O retrato atual ainda não tem o esforço de cada tarefa." if pt
+                else "The current snapshot does not have each task's effort yet.")
+    linhas = ["| modelo e esforço | tarefas | de primeira | respostas por tarefa | custo por tarefa | parcela do custo |" if pt
+              else "| model and effort | tasks | first try | replies per task | cost per task | share of cost |",
+              "|---|---:|---:|---:|---:|---:|"]
+    for r in e["pares"]:
+        linhas.append("| %s %s `%s` | %s | %s%% | %d | %s | %s%% |" % (
+            NOME_MODELO[r["modelo"]], "em" if pt else "at", r["effort"], milhar(r["tarefas"], idioma),
+            _arred(Decimal(100 * r["de_primeira"]) / Decimal(r["tarefas"]), 0), r["respostas_mediana"],
+            _vezes(r["custo_vezes_sonnet"], idioma), pct(r["custo_pct"], idioma)))
+    caros = [r for r in e["pares"] if r["effort"] in ("xhigh", "max")]
+    if caros:
+        n = sum(r["tarefas"] for r in caros)
+        fatia = pct(100.0 * n / e["tarefas"], idioma)
+        custo = pct(sum(r["custo_pct"] for r in caros), idioma)
+        if pt:
+            s = "Só `xhigh` e `max`: %s de %s tarefas (%s%%) e %s%% do custo dos operários." % (
+                milhar(n, idioma), milhar(e["tarefas"], idioma), fatia, custo)
+        else:
+            s = "`xhigh` and `max` alone: %s of %s tasks (%s%%) and %s%% of the workers' cost." % (
+                milhar(n, idioma), milhar(e["tarefas"], idioma), fatia, custo)
+        linhas += ["", s]
+    return "\n".join(linhas)
+
+
 def _modo_god(d, idioma):
     pt = idioma == "pt"
     c = d["custo"]
@@ -348,6 +386,7 @@ def blocos(d, idioma="pt", titulos=None, estreito=False):
     out["modelos"] = _tabela_modelos(d, idioma)
     out["tipo-modelo"] = _tabela_tipo_modelo(d, idioma)
     out["custo-texto"] = _custo_texto(d, idioma)
+    out["esforco"] = _esforco(d, idioma)
     out["modo-god-texto"] = _modo_god(d, idioma)
     return out
 

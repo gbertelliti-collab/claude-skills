@@ -105,6 +105,7 @@ REGRA_TIPO = {
                "aberta; se delegar, UM autor por tela (orq-designer, opus) com a referencia em maos e "
                "prova por print em desktop e celular; operario sonnet so liga dados (tipo front) depois "
                "do visual aprovado"),
+    "revisao": "dinheiro, folha, acesso, seguranca ou migracao: opus effort high (o effort da rota e o do modelo dela)",
 }
 TIPOS_ESCRITA = [t for t in TIPOS if t not in ("busca", "leitura", "pesquisa-web", "revisao", "coordenacao")]
 GRANDE_RESPOSTAS = 30   # respostas ate a 1a entrega a partir das quais a tarefa de escrita e "grande"
@@ -258,15 +259,21 @@ def _mod_custo():
     return _CUSTO or None
 
 
-def medir_transcript(jsonl):
-    """{"custo_usd", "modelo", "effort", "estimado", "respostas"} de um transcript, ou None."""
+def medir_transcript(jsonl, desde=None, ate=None):
+    """{"custo_usd", "modelo", "effort", "estimado", "respostas"} de um transcript (ou do trecho
+    (desde, ate] dele, em segundos), ou None."""
     c = _mod_custo()
     if c is None:
         return None
     try:
-        return c.resumo_transcript(jsonl)
+        return c.resumo_transcript(jsonl, desde=desde, ate=ate)
     except Exception:
         return None
+
+
+def _epoca(v):
+    c = _mod_custo()
+    return c.epoca(v) if c else None
 
 
 def usd_do_registro(r):
@@ -306,19 +313,33 @@ def tamanho_tipo(regs, tipo):
             "pesa": dp / float(len(peq)) - dg / float(len(gra)) >= TAMANHO_DIF - 1e-9}
 
 
-_RE_ARQ_BRIEF = re.compile(r"(?:[A-Za-z]:[\\/]|~[\\/]|\.{0,2}/)?[^\s\"'`<>|*?()\[\]{},;]+\.(?:md|txt)\b", re.I)
-_NAO_E_BRIEF = {"skill.md", "claude.md", "agents.md", "readme.md", "modo-god.md", "fundamentos.md"}
+_RE_ARQ_ASPAS = re.compile(r"[\"'`]([^\"'`<>|*?\n]{1,400}?\.(?:md|txt))[\"'`]", re.I)   # pode ter espaco
+_RE_PEDACO = re.compile(r"[^\s\"'`<>|*?()\[\]{},;]+")
+_RE_ARQ_BRIEF = re.compile(r"(.*\.(?:md|txt))\b", re.I)
+_RE_NAO_E_BRIEF = re.compile(r"(?:skill|claude|agents|readme|modo-god|fundamentos|orq-[a-z]+)\.md", re.I)
+MAX_CAMINHO = 400
 MAX_ARQ_BRIEF = 3
 MAX_BYTES_BRIEF = 200 * 1024
+
+
+def _caminhos_citados(texto):
+    """Caminhos .md/.txt na ordem do texto. Pedaco comprido demais pra ser caminho (base64, log colado)
+    e pulado: a busca roda dentro do hook, que tem prazo."""
+    achados = [(m.start(1), m.group(1)) for m in _RE_ARQ_ASPAS.finditer(texto)]
+    for m in _RE_PEDACO.finditer(texto):
+        if m.end() - m.start() <= MAX_CAMINHO:
+            c = _RE_ARQ_BRIEF.match(m.group(0))
+            if c:
+                achados.append((m.start(), c.group(1)))
+    return [c for _pos, c in sorted(achados)]
 
 
 def arquivos_citados(texto, pasta=None):
     """[(caminho, conteudo)] dos arquivos .md/.txt citados num prompt e que existem (ate 3): o brief pode
     morar num arquivo e o prompt so apontar pra ele."""
     out, vistos = [], set()
-    for m in _RE_ARQ_BRIEF.finditer(texto or ""):
-        c = m.group(0)
-        if os.path.basename(c.replace("\\", "/")).lower() in _NAO_E_BRIEF:
+    for c in _caminhos_citados(texto or ""):
+        if _RE_NAO_E_BRIEF.fullmatch(os.path.basename(c.replace("\\", "/"))):
             continue
         p = os.path.expanduser(c)
         g = re.match(r"^/([A-Za-z])/(.*)$", p)
@@ -518,7 +539,10 @@ def _eh_mensagem_nova(d):
     return not texto.startswith(_PREFIXOS_HARNESS)
 
 
-def analisar_agente(meta_path):
+def analisar_agente(meta_path, desde=None, ate=None):
+    """O que o operario fez. desde/ate (segundos) olham so um trecho do transcript: o de uma tarefa,
+    quando ele recebeu mais de uma."""
+    corte = _mod_custo() if desde is not None or ate is not None else None
     try:
         meta = _ler_json(meta_path)
     except Exception:
@@ -552,6 +576,8 @@ def analisar_agente(meta_path):
                 except ValueError:
                     continue
                 if not isinstance(d, dict):
+                    continue
+                if corte and not corte.no_trecho(d, desde, ate):
                     continue
                 if d.get("type") == "user":
                     if _eh_mensagem_nova(d):
@@ -1186,11 +1212,20 @@ def _falta_completar(d):
             or usd_do_registro(d) is None)
 
 
-def _mudancas_completar(d, a, m):
-    """Campos a gravar em d. a = analisar_agente(meta), m = medir_transcript(jsonl).
-    Decide sempre com o registro atual (relido na trava), nunca com a copia de antes."""
+def _acumulado(d, parte):
+    """Linha antiga da 2a tarefa em diante: os numeros dela somam as tarefas anteriores do operario."""
+    return parte > 1 and not isinstance(d.get("parte"), int)
+
+
+def _mudancas_completar(d, a, m, parte=0):
+    """Campos a gravar em d. a = analisar_agente e m = medir_transcript do trecho desta linha; parte = qual
+    tarefa do operario ela e (0 = a unica). Decide sempre com o registro atual (relido na trava)."""
     mud = {}
     a = a if isinstance(a, dict) else {}
+    refaz = _acumulado(d, parte)
+    if refaz:
+        mud.update(parte=parte, tokens_saida=a["tokens_saida"], tokens_v=TOKENS_V, respostas=a["respostas"],
+                   respostas_1a=_respostas_1a(a, d.get("rodadas") or 0))
     antigo = not _tem_texto(d.get("versao"))
     if antigo and a.get("versao"):
         mud["versao"] = a["versao"]
@@ -1206,9 +1241,28 @@ def _mudancas_completar(d, a, m):
         v = m.get("custo_usd")
         if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0:
             atual = usd_do_registro(d)
-            if atual is None or v > atual * 1.01:
+            # linha unica so cresce (correcao depois do registro); com mais de uma, a anterior tambem
+            # desce: ela pode ter levado o transcript inteiro antes de a seguinte existir
+            if atual is None or refaz or v > atual * 1.01 or (parte and v < atual * 0.99):
                 mud["custo_usd"] = round(float(v), 4)
     return mud
+
+
+def _trechos(regs):
+    """{id: (desde, ate, parte)} das linhas de operario com mais de uma: cada uma fica com o trabalho
+    entre o registro anterior e o dela; a ultima vai ate o fim do transcript."""
+    por = {}
+    for d in regs:
+        por.setdefault(d["agente"], []).append(d)
+    out = {}
+    for g in por.values():
+        horas = [(_epoca(d.get("ts")), i, d["id"]) for i, d in enumerate(g)]
+        if len(g) < 2 or any(h[0] is None for h in horas):
+            continue
+        horas.sort()
+        for k, (t, _i, id_) in enumerate(horas):
+            out[id_] = (horas[k - 1][0] if k else None, t if k < len(horas) - 1 else None, k + 1)
+    return out
 
 
 def _indice_subagents():
@@ -1271,9 +1325,11 @@ def completar_registro(agora=None):
             regs.append(d)
     cont["com_agente"] = len(regs)
     idx = _indice_subagents()
+    trechos = _trechos(regs)
     pend = {}
     for d in regs:
-        falta = _falta_completar(d)
+        desde, ate, parte = trechos.get(d["id"], (None, None, 0))
+        falta = _falta_completar(d) or _acumulado(d, parte)
         jsonl, meta = _achar_jsonl(idx, d["sessao"], d["agente"])
         mtime = None
         if jsonl is not None:
@@ -1292,12 +1348,15 @@ def completar_registro(agora=None):
         if agora - mtime < COMPLETAR_ASSENTADO_S and not _finished(meta):
             cont["em_andamento"] += 1
             continue
-        a = analisar_agente(meta)
-        m = medir_transcript(jsonl)
-        if not _mudancas_completar(d, a, m):
+        a = analisar_agente(meta, desde, ate)
+        if parte and not a["versao"]:   # trecho sem resposta: versao e effort sao os do operario
+            inteiro = analisar_agente(meta)
+            a.update((k, inteiro[k]) for k in ("versao", "effort"))
+        m = medir_transcript(jsonl, desde, ate)
+        if not _mudancas_completar(d, a, m, parte):
             cont["ja_completos"] += 1
             continue
-        pend[d["id"]] = (a, m)
+        pend[d["id"]] = (a, m, parte)
     if not pend:
         return cont
 
@@ -1311,8 +1370,7 @@ def completar_registro(agora=None):
             except Exception:
                 d = None
             if isinstance(d, dict) and _tem_texto(d.get("id")) and d["id"] in pend:
-                a, m = pend[d["id"]]
-                mud = _mudancas_completar(d, a, m)
+                mud = _mudancas_completar(d, *pend[d["id"]])
                 if mud:
                     d.update(mud)
                     fim = ln[len(ln.rstrip("\r\n")):]
@@ -1343,6 +1401,21 @@ def cmd_completar(args):
     return 0
 
 
+def _respostas_1a(info, rodadas):
+    """Respostas ate a 1a entrega, ou None quando nao da pra dizer."""
+    n, r1 = info["respostas"], info["respostas_1a"]
+    if not n:
+        return None
+    return n if rodadas == 0 else (r1 if r1 < n else None)
+
+
+def _ja_registrado(agente):
+    """(hora do ultimo registro deste operario, qual tarefa dele e a proxima). (None, 1) = a primeira."""
+    horas = [_epoca(r["ts"]) for r in ler_registro() if r.get("agente") == agente]
+    horas = [h for h in horas if h is not None]
+    return (max(horas), len(horas) + 1) if horas else (None, 1)
+
+
 def cmd_registrar(args):
     if args.brief < 1 or args.brief > 3:
         print("erro: --brief deve ser 1, 2 ou 3", file=sys.stderr)
@@ -1368,6 +1441,7 @@ def cmd_registrar(args):
     tipo, modelo = args.tipo, args.modelo
     info = None
     pedido = None
+    desde, parte, total = None, 1, None
     if args.agente:
         info, msg = _achar_agente(args.agente)
         if info is None:
@@ -1381,6 +1455,14 @@ def cmd_registrar(args):
                 pedido = modelo
                 print("AVISO: pedido %s, rodou %s" % (modelo, real), file=sys.stderr)
             modelo = real
+        # operario que ja tem linha no registro: esta fica so com o que ele fez depois dela
+        total = info["respostas"]
+        desde, parte = _ja_registrado(info["agente"])
+        if desde is not None:
+            t = analisar_agente(info["_jsonl"][:-len(".jsonl")] + ".meta.json", desde=desde)
+            info.update((k, t[k]) for k in ("tokens_saida", "respostas", "respostas_1a"))
+            if t["versao"]:
+                info.update((k, t[k]) for k in ("versao", "effort", "contexto_max"))
     if tipo not in TIPOS:
         print("erro: nao consegui determinar o tipo (use --tipo ou a tag [modelo:tipo] na descricao)",
               file=sys.stderr)
@@ -1459,12 +1541,16 @@ def cmd_registrar(args):
         rec["sessao"] = sessao_atual()
     if info:
         rec["agente"] = info["agente"]
+        if parte > 1:
+            rec["parte"] = parte
+            if not info["respostas"]:
+                print("AVISO: este operario ja foi registrado e nao trabalhou depois: a linha entra com custo "
+                      "0 (o custo esta na anterior). Uma tarefa = uma linha; correcao entra na mesma linha, "
+                      "com --rodadas.", file=sys.stderr)
         rec["tokens_saida"] = info["tokens_saida"]
         rec["respostas"] = info["respostas"]
-        r1 = info.get("respostas_1a")
-        if args.rodadas == 0:
-            rec["respostas_1a"] = info["respostas"]
-        elif isinstance(r1, int) and not isinstance(r1, bool) and r1 < info["respostas"]:
+        r1 = _respostas_1a(info, args.rodadas)
+        if r1 is not None:
             rec["respostas_1a"] = r1
         rec["tokens_v"] = TOKENS_V
         rec["contexto_max"] = info["contexto_max"]
@@ -1479,7 +1565,7 @@ def cmd_registrar(args):
                 rec["effort_pedido"] = pedido_ef
                 print("AVISO: effort pedido %s, rodou %s (a variavel CLAUDE_CODE_EFFORT_LEVEL vence o "
                       "parametro e o arquivo do papel)" % (pedido_ef, info["effort"]), file=sys.stderr)
-        medido = medir_transcript(info["_jsonl"])
+        medido = medir_transcript(info["_jsonl"], desde=desde)
         if medido and medido.get("custo_usd") is not None:
             rec["custo_usd"] = round(medido["custo_usd"], 4)
         if info.get("pai"):
@@ -1513,7 +1599,7 @@ def cmd_registrar(args):
         print("erro: nao consegui gravar o registro: %s" % e, file=sys.stderr)
         return 13
 
-    if info and args.resultado == "de_primeira":
+    if info and args.resultado == "de_primeira" and parte == 1:   # o 1o prompt e o brief da 1a tarefa
         try:
             brief_txt = _brief_do_agente(info["_jsonl"])
             if brief_txt and "aceite" not in brief_txt.lower():
@@ -1531,13 +1617,14 @@ def cmd_registrar(args):
                     f.write(cab + "\n\n" + t + "\n")
         except OSError as e:
             print("AVISO: nao consegui salvar o exemplo: %s" % e, file=sys.stderr)
-    _avisos_registrar(ordenado, args)
+    _avisos_registrar(ordenado, args, total)
     print(linha)
     return 0
 
 
-def _avisos_registrar(rec, args):
-    """3 avisos curtos em stderr depois de gravar; nunca derrubam o registrar."""
+def _avisos_registrar(rec, args, total=None):
+    """Avisos curtos em stderr depois de gravar; nunca derrubam o registrar. total = respostas do
+    operario inteiro (a linha guarda so as desta tarefa): o que pesa no agente longo e o contexto todo."""
     ruim = ("corrigido", "escalado", "falhou")
     res, tipo, modelo = rec["resultado"], rec["tipo"], rec["modelo"]
     r1 = rec.get("respostas_1a")
@@ -1589,7 +1676,7 @@ def _avisos_registrar(rec, args):
     except Exception:
         pass
     try:
-        resp = rec.get("respostas")
+        resp = total if total is not None else rec.get("respostas")
         if (isinstance(resp, int) and not isinstance(resp, bool) and resp >= AGENTE_LONGO
                 and tipo != "coordenacao" and res != "anulado"):
             ctx = rec.get("contexto_max")
@@ -1615,7 +1702,7 @@ def _avisos_registrar(rec, args):
     except Exception:
         pass
     try:
-        resp = rec.get("respostas")
+        resp = total if total is not None else rec.get("respostas")
         if (tipo == "coordenacao" and modelo == "fable" and res != "anulado"
                 and isinstance(resp, int) and not isinstance(resp, bool) and resp >= ENGENHEIRO_LONGO):
             print("AVISO: engenheiro longo (%d respostas): cada consulta retomada rele a conversa inteira com "
@@ -1941,7 +2028,7 @@ def esforcos_par(regs, tipo, m):
 
     out = []
     for (v, ef), rs in sorted([kv for kv in grupos.items() if len(kv[1]) >= 2], key=ordem)[:4]:
-        usd = [u for u in (usd_do_registro(r) for r in rs) if u is not None]
+        usd = [u for u in (usd_do_registro(r) for r in rs) if u]   # 0 = registro repetido, nao e tarefa barata
         conf = []
         if tipo == "revisao":
             conf = [r["confirmados"] for r in rs

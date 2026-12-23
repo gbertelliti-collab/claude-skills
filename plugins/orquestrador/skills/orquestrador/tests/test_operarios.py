@@ -1863,6 +1863,11 @@ class TestPrimeiraEntrega(Base):
         self.assertEqual(self.an([B, ("a",), ("u", ""), ("a",)]), (2, 2))
 
     def registra(self, eventos, resultado, rodadas, *extra, desc=None, nome="pe1"):
+        if os.path.exists(self.registro):   # o arquivo e reescrito: as linhas de antes sao de outro operario
+            with io.open(self.registro, encoding="utf-8", newline="") as f:
+                antes = f.read()
+            with io.open(self.registro, "w", encoding="utf-8", newline="") as f:
+                f.write(antes.replace('"agent-%s"' % nome, '"agent-antes"'))
         self.agente(eventos, nome=nome, desc=desc)
         return self.run_op("registrar", "--agente", desc or self.DESC, "--resultado", resultado,
                            "--rodadas", str(rodadas), "--brief", "2", *extra)
@@ -2463,6 +2468,10 @@ class TestDesign(Base):
         r = self.ficha_json("design")
         self.assertEqual(r["modelo"], "opus")
         self.assertIsNone(r["experimento"])
+
+    def test_revisao_traz_quando_subir_pra_opus(self):
+        self.assertIn("opus effort high", self.ficha_json("revisao")["regra"])
+        self.assertIn("seguranca", self.ficha_json("revisao")["regra"])
 
     def test_front_sem_regra(self):
         self.assertIsNone(self.ficha_json("front")["regra"])

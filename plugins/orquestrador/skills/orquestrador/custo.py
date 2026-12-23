@@ -13,6 +13,7 @@ ORQ_PRECOS (arquivo de precos, igual a --precos).
 So le numeros e o campo description do meta; nao copia conversa.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -170,8 +171,28 @@ def _int(v):
         return 0
 
 
-def ler_agente(caminho_jsonl, chefe=False):
-    """Le um transcript e devolve {"respostas": [...]} dedupado por message.id."""
+def epoca(v):
+    """Hora ISO (transcript em UTC com Z, registro com fuso) em segundos; None se nao da pra ler."""
+    if not isinstance(v, str):
+        return None
+    try:
+        return datetime.datetime.fromisoformat(v[:-1] + "+00:00" if v.endswith("Z") else v).timestamp()
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def no_trecho(linha, desde, ate):
+    """A linha do transcript cai em (desde, ate]? Limite None = aberto. Linha sem hora conta como o
+    comeco, entao a soma dos trechos de um operario continua sendo o transcript inteiro, uma vez so."""
+    t = epoca(linha.get("timestamp"))
+    if t is None:
+        return desde is None
+    return (desde is None or t > desde) and (ate is None or t <= ate)
+
+
+def ler_agente(caminho_jsonl, chefe=False, desde=None, ate=None):
+    """Le um transcript e devolve {"respostas": [...]} dedupado por message.id. desde/ate (segundos)
+    ficam so com um trecho dele: o operario que recebeu mais de uma tarefa."""
     por_id = {}
     ordem = []
     n = 0
@@ -184,6 +205,8 @@ def ler_agente(caminho_jsonl, chefe=False):
             if not isinstance(o, dict) or o.get("type") != "assistant":
                 continue
             if chefe and o.get("isSidechain") is True:
+                continue
+            if (desde is not None or ate is not None) and not no_trecho(o, desde, ate):
                 continue
             m = o.get("message")
             if not isinstance(m, dict) or m.get("model") == "<synthetic>":
@@ -376,14 +399,17 @@ def coletar(sessoes, projects):
     return agentes, sem_transcript
 
 
-def resumo_transcript(caminho_jsonl, chefe=False):
-    """Custo em US$ (preco de tabela), modelo e effort de UM transcript. None se nao ha resposta."""
+def resumo_transcript(caminho_jsonl, chefe=False, desde=None, ate=None):
+    """Custo em US$ (preco de tabela), modelo e effort de UM transcript, ou do trecho (desde, ate] dele.
+    None se nao ha resposta; trecho vazio custa zero."""
     try:
-        resp = ler_agente(caminho_jsonl, chefe=chefe)["respostas"]
+        resp = ler_agente(caminho_jsonl, chefe=chefe, desde=desde, ate=ate)["respostas"]
     except OSError:
         return None
     if not resp:
-        return None
+        if desde is None and ate is None:
+            return None
+        return {"custo_usd": 0.0, "modelo": "", "effort": None, "estimado": False, "respostas": 0}
     l = _linha("", caminho_jsonl, "", "", 0, resp)
     return {"custo_usd": l["custo_usd"], "modelo": l["modelo"], "effort": l["effort"],
             "estimado": l["estimado"], "respostas": l["respostas"]}

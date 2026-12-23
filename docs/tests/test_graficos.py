@@ -75,6 +75,28 @@ class Imagens(unittest.TestCase):
         rb.blocos(d, "pt", {})
 
 
+class Esforco(unittest.TestCase):
+    @staticmethod
+    def linha(modelo, effort, usd, resultado="de_primeira"):
+        return {"modelo": modelo, "effort": effort, "custo_usd": usd, "resultado": resultado, "respostas": 4}
+
+    def test_so_razao_e_parcela_e_par_pequeno_fica_fora(self):
+        linhas = ([self.linha("sonnet", "medium", 0.5)] * 20 + [self.linha("opus", "xhigh", 9.0)] * 9 +
+                  [self.linha("opus", "xhigh", 9.0, "corrigido")] + [self.linha("opus", "max", 30.0)] * 9 +
+                  [{"modelo": "sonnet", "resultado": "de_primeira"}])
+        e = graficos.coletar_esforco(linhas)
+        self.assertEqual(e["tarefas"], 39)  # a linha sem custo nem esforco nao entra
+        self.assertEqual([(p["modelo"], p["effort"]) for p in e["pares"]], [("opus", "xhigh"), ("sonnet", "medium")])
+        opus = e["pares"][0]
+        self.assertEqual((opus["tarefas"], opus["de_primeira"], opus["custo_vezes_sonnet"]), (10, 9, 18.0))
+        self.assertAlmostEqual(opus["custo_pct"], 100.0 * 90 / (10 + 90 + 270), places=2)
+        self.assertNotIn("usd", json.dumps(e))
+
+    def test_registro_sem_custo_nao_quebra(self):
+        self.assertIsNone(graficos.coletar_esforco([{"modelo": "sonnet", "resultado": "de_primeira"}]))
+        self.assertIsNone(graficos.coletar_esforco([]))
+
+
 class Conferir(unittest.TestCase):
     def test_repositorio_esta_em_dia(self):
         self.assertEqual(graficos.conferir(dados()), [])

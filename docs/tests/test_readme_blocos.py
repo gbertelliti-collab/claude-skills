@@ -107,7 +107,7 @@ class Blocos(unittest.TestCase):
     def test_real_pt(self):
         b = rb.blocos(dados_exemplo(), "pt", {})
         self.assertEqual(sorted(b), sorted(rb.NOMES))
-        self.assertEqual(len(b), 12)
+        self.assertEqual(len(b), 13)
         self.assertEqual(b["tipos-texto"].split("\n"), TIPOS_PT)
         self.assertEqual(b["custo-texto"].split("\n"), CUSTO_PT)
         self.assertIn("34 dos 346 agentes", b["modo-god-texto"])
@@ -116,7 +116,7 @@ class Blocos(unittest.TestCase):
 
     def test_real_en(self):
         b = rb.blocos(dados_exemplo(), "en", {})
-        self.assertEqual(len(b), 12)
+        self.assertEqual(len(b), 13)
         self.assertIn("13k tokens | 103k |", b["modelos"])
         self.assertTrue(b["tipo-modelo"].startswith("| type | Haiku | Sonnet | Opus |"))
         self.assertIn("2.6%", b["custo-texto"])
@@ -150,6 +150,34 @@ class Blocos(unittest.TestCase):
         self.assertIn("| Sonnet |", b["tipo-modelo"].split("\n")[0])
         self.assertEqual(rb.blocos(d, "en", {})["modo-god-texto"],
                          "The current snapshot has no god mode job yet.")
+
+    def test_esforco(self):
+        d = dados_exemplo()
+        self.assertIn("ainda não tem o esforço", rb.blocos(d, "pt", {})["esforco"])
+        self.assertIn("does not have", rb.blocos(d, "en", {})["esforco"])
+        d["por_esforco"] = {"tarefas": 1500, "pares": [
+            {"modelo": "opus", "effort": "xhigh", "tarefas": 300, "de_primeira": 249, "respostas_mediana": 70,
+             "custo_vezes_sonnet": 18.12, "custo_pct": 53.04},
+            {"modelo": "sonnet", "effort": "medium", "tarefas": 1100, "de_primeira": 924, "respostas_mediana": 17,
+             "custo_vezes_sonnet": 1.0, "custo_pct": 19.1},
+            {"modelo": "opus", "effort": "high", "tarefas": 60, "de_primeira": 56, "respostas_mediana": 40,
+             "custo_vezes_sonnet": 7.46, "custo_pct": 2.9},
+            {"modelo": "haiku", "effort": "medium", "tarefas": 40, "de_primeira": 36, "respostas_mediana": 6,
+             "custo_vezes_sonnet": 0.07, "custo_pct": 0.09}]}
+        pt = rb.blocos(d, "pt", {})["esforco"].split("\n")
+        self.assertEqual(pt[2:], [
+            "| Opus em `xhigh` | 300 | 83% | 70 | 18x | 53% |",
+            "| Sonnet em `medium` | 1.100 | 84% | 17 | 1x | 19% |",
+            "| Opus em `high` | 60 | 93% | 40 | 7,5x | 2,9% |",
+            "| Haiku em `medium` | 40 | 90% | 6 | 0,07x | 0,1% |",
+            "",
+            "Só `xhigh` e `max`: 300 de 1.500 tarefas (20%) e 53% do custo dos operários."])
+        en = rb.blocos(d, "en", {})["esforco"]
+        self.assertIn("| Opus at `high` | 60 | 93% | 40 | 7.5x | 2.9% |", en)
+        self.assertIn("300 of 1,500 tasks (20%) and 53% of the workers' cost.", en)
+        # sem xhigh nem max a frase nao sai
+        d["por_esforco"]["pares"] = d["por_esforco"]["pares"][1:]
+        self.assertNotIn("Só `xhigh`", rb.blocos(d, "pt", {})["esforco"])
 
     def test_papeis_novos_entram_na_frase_e_a_soma_fecha(self):
         d = dados_exemplo()

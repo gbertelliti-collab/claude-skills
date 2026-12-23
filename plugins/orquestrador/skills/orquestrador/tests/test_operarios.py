@@ -296,7 +296,7 @@ class TestRota(Base):
     def test_r6_effort_high(self):
         self.grava("revisao", "sonnet", "corrigido", n=4, brief=2)
         r = self.ficha_json("revisao")
-        self.assertEqual((r["modelo"], r["brief"], r["effort"]), ("sonnet", 3, None))
+        self.assertEqual((r["modelo"], r["brief"], r["effort"]), ("sonnet", 3, operarios.effort_padrao("revisao", "sonnet")))
         self.grava("revisao", "sonnet", "corrigido", n=4, brief=3)
         r = self.ficha_json("revisao")
         self.assertEqual((r["modelo"], r["brief"], r["effort"]), ("sonnet", 3, "high"))
@@ -2010,7 +2010,7 @@ class TestFichaUsoReal(Base):
         self.grava(self.T, "sonnet", "corrigido", n=3, brief=3, erros=[], licao="faltou o grep")
         self.grava(self.T, "sonnet", "falhou", brief=3, erros=["x"])
         r = self.rota()
-        self.assertEqual((r["modelo"], r["brief"], r["effort"]), ("sonnet", 3, None))
+        self.assertEqual((r["modelo"], r["brief"], r["effort"]), ("sonnet", 3, operarios.effort_padrao(self.T, "sonnet")))
         self.assertEqual(r["stats"]["sonnet"]["do_brief"], 3)
 
     def test_a_falha_de_verdade_nao_e_diluida_pelo_brief(self):
@@ -2072,7 +2072,7 @@ class TestFichaUsoReal(Base):
         self.grava(self.T, "sonnet", "corrigido", n=2, brief=3, erros=["x"])
         self.grava(self.T, "sonnet", "corrigido", n=3, brief=3, erros=[], licao="faltou")
         r = self.rota()
-        self.assertEqual((r["modelo"], r["brief"], r["effort"]), ("sonnet", 3, None))
+        self.assertEqual((r["modelo"], r["brief"], r["effort"]), ("sonnet", 3, operarios.effort_padrao(self.T, "sonnet")))
         self.assertEqual(r["motivo"], "rota padrao")
 
     def test_a_quatro_falhou_nao_da(self):

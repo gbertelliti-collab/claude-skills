@@ -1414,7 +1414,26 @@ def _pares(regs, tipo, m):
 
 
 def _balde(regs, tipo, m, L):
-    return [r for r in _pares(regs, tipo, m) if r["brief"] == L]
+    """Registros que contam pro par (tipo, modelo) com este nivel de brief.
+    Saiu versao nova do modelo: com MIN_N tarefas (ou a falha dura) nela, so ela conta. Antes disso a
+    aprovacao da versao anterior continua valendo e a reprovacao nao: o modelo novo ganha a chance."""
+    b = [r for r in _pares(regs, tipo, m) if r["brief"] == L]
+    atual = versao_atual(regs, m)
+    if atual is None:
+        return b
+    novos = [r for r in b if num_versao(r.get("versao")) == atual]
+    if len(novos) == len(b):
+        return b
+    julgados = [r for r in novos if not _do_brief(r)]
+    if len(julgados) >= MIN_N or _duro(julgados) or _classe(b) == "nao_da":
+        return novos
+    return b
+
+
+def _reprovacao_expirou(regs, tipo, m, L):
+    """True quando o balde completo reprova e o que conta hoje nao: a reprovacao era da versao anterior."""
+    cheio = [r for r in _pares(regs, tipo, m) if r["brief"] == L]
+    return _classe(cheio) == "nao_da" and _classe(_balde(regs, tipo, m, L)) != "nao_da"
 
 
 def _tok_saida(r):
@@ -1479,14 +1498,25 @@ def _avaliar(regs, tipo, m, b0):
     """Devolve (usar, brief, effort, motivos)."""
     L = b0
     motivos = []
+
+    def _nota_versao(nivel):
+        if _reprovacao_expirou(regs, tipo, m, nivel):
+            msg = "%s reprovado so na versao anterior: a %d.%d ganha nova chance" % (
+                (m,) + versao_atual(regs, m))
+            if msg not in motivos:
+                motivos.append(msg)
+
+    _nota_versao(b0)
     if _classe(_balde(regs, tipo, m, b0)) == "sem_dado":
         for L2 in range(b0 + 1, 4):
             b2 = _balde(regs, tipo, m, L2)
             if _classe(b2) == "bom":
                 dp = _bstats(b2)["de_primeira"]
+                _nota_versao(L2)
                 return True, L2, None, motivos + [
                     "sem prova com brief %d; provado com brief %d (%d/%d)" % (b0, L2, dp, len(b2))]
     while True:
+        _nota_versao(L)
         b = _balde(regs, tipo, m, L)
         s = _bstats(b)
         c = _classe(b)
@@ -1494,8 +1524,9 @@ def _avaliar(regs, tipo, m, b0):
             return True, L, None, motivos
         if c == "precisa_ajuda":
             if L >= 3:
-                motivos.append("%s brief 3: de primeira %d/%d -> effort high" % (
-                    m, s["de_primeira"], s["n"] - s["do_brief"]))
+                saida = "ja roda em high: tarefa menor" if effort_padrao(tipo, m) == "high" else "effort high"
+                motivos.append("%s brief 3: de primeira %d/%d -> %s" % (
+                    m, s["de_primeira"], s["n"] - s["do_brief"], saida))
                 return True, 3, "high", motivos
             motivos.append("%s brief %d: de primeira %d/%d -> brief %d" % (
                 m, L, s["de_primeira"], s["n"] - s["do_brief"], L + 1))
@@ -1736,8 +1767,14 @@ def rota_tipo(regs, tipo, agora=None):
             experimento = {"modelo": modelo, "brief": brief - 1,
                            "motivo": "acerta com brief %d (%d/%d): testar com menos detalhe" % (
                                brief, s["de_primeira"], s["n"])}
+    versao = None
+    if modelo != "chefe":
+        effort = effort or effort_padrao(tipo, modelo)
+        atual = versao_atual(regs, modelo)
+        versao = "%d.%d" % atual if atual else None
     if experimento:
-        experimento["avisos"] = avisos_par(regs, tipo, experimento["modelo"])
+        experimento["effort"] = effort_padrao(tipo, experimento["modelo"])
+        experimento["avisos"]= avisos_par(regs, tipo, experimento["modelo"])
         experimento["feitos"] = len([r for r in _pares(regs, tipo, experimento["modelo"])
                                      if r.get("experimento") is True
                                      and r["brief"] == experimento["brief"]])
@@ -1749,6 +1786,7 @@ def rota_tipo(regs, tipo, agora=None):
         "modelo": modelo,
         "brief": brief,
         "effort": effort,
+        "versao": versao,
         "motivo": "; ".join(motivos),
         "experimento": experimento,
         "regra": REGRA_TIPO.get(tipo),

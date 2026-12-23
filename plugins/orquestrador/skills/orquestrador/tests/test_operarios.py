@@ -1934,7 +1934,7 @@ class TestPrimeiraEntrega(Base):
         for res in ("corrigido", "escalado", "falhou"):
             p = self.grande(res, 1, "--licao", "x")
             self.assertEqual(p.returncode, 0, p.stderr)
-            self.assertIn("AVISO: tarefa grande (31 respostas ate a 1a entrega; a partir de 30", p.stderr)
+            self.assertIn("AVISO: tarefa grande (31 respostas ate a 1a entrega). Na proxima", p.stderr)
             self.assertIn("Na proxima: um objetivo por tarefa.", p.stderr)
         p = self.grande("de_primeira", 0)
         self.assertNotIn("tarefa grande", p.stderr)

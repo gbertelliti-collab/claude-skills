@@ -889,25 +889,29 @@ def _trunc(s, n):
 
 
 def _achar_agente(texto):
-    """Devolve (info, erro_msg)."""
-    sessao = sessao_atual()
-    metas = _achar_metas(p_projects(), 0, sessao)
+    """Devolve (info, erro_msg). Casa pela descricao do meta.json, que e pequeno; o transcript, que
+    pesa, so e lido no agente achado."""
     alvo = _limpar(texto).lower()
-    cands = []
-    for m in metas:
-        info = analisar_agente(m)
-        d = _limpar(info["descricao"]).lower()
+    cands = []   # (descricao limpa, descricao, caminho do meta)
+    for m in _achar_metas(p_projects(), 0, sessao_atual()):
+        try:
+            meta = _ler_json(m)
+        except Exception:
+            meta = {}
+        desc = meta.get("description") if isinstance(meta, dict) else None
+        desc = desc if isinstance(desc, str) else ""
+        d = _limpar(desc).lower()
         if d == alvo or d.startswith(alvo):
-            cands.append(info)
-    iguais = [c for c in cands if _limpar(c["descricao"]).lower() == alvo]
+            cands.append((d, desc, m))
+    iguais = [c for c in cands if c[0] == alvo]
     if iguais:
         cands = iguais
     if len(cands) == 1:
-        return cands[0], None
+        return analisar_agente(cands[0][2]), None
     if not cands:
         return None, "nenhum agente com descricao igual ou iniciada por %r" % texto
     return None, "mais de um agente casa com %r: %s" % (
-        texto, " | ".join(_limpar(c["descricao"])[:60] for c in cands))
+        texto, " | ".join(_limpar(c[1])[:60] for c in cands))
 
 
 TRAVA_S = 10.0       # prazo pra pegar a trava do registro
@@ -1289,6 +1293,19 @@ def cmd_registrar(args):
         rec["tokens_v"] = TOKENS_V
         rec["contexto_max"] = info["contexto_max"]
         rec["profundidade"] = info["profundidade"]
+        if info.get("versao"):
+            rec["versao"] = info["versao"]
+        if info.get("effort"):
+            # effort real (o que o transcript mostra) vence o --effort; o pedido so entra se for outro
+            pedido_ef = args.effort or info.get("effort_pedido")
+            rec["effort"] = info["effort"]
+            if pedido_ef and pedido_ef != info["effort"]:
+                rec["effort_pedido"] = pedido_ef
+                print("AVISO: effort pedido %s, rodou %s (a variavel CLAUDE_CODE_EFFORT_LEVEL vence o "
+                      "parametro e o arquivo do papel)" % (pedido_ef, info["effort"]), file=sys.stderr)
+        medido = medir_transcript(info["_jsonl"])
+        if medido and medido.get("custo_usd") is not None:
+            rec["custo_usd"] = round(medido["custo_usd"], 4)
         if info.get("pai"):
             pai = info["pai"]
             nome = pai if pai.startswith("agent-") else "agent-" + pai
@@ -1323,6 +1340,12 @@ def cmd_registrar(args):
     if info and args.resultado == "de_primeira":
         try:
             brief_txt = _brief_do_agente(info["_jsonl"])
+            if brief_txt and "aceite" not in brief_txt.lower():
+                # o brief pode morar num arquivo citado pelo prompt: o ACEITE fica la
+                for caminho, conteudo in arquivos_citados(brief_txt):
+                    if "aceite" in conteudo.lower():
+                        brief_txt += "\n\n--- %s ---\n%s" % (os.path.basename(caminho), conteudo)
+                        break
             if brief_txt:
                 t, _ = redigir(brief_txt)
                 t = _trunc(t, MAX_BRIEF_EXEMPLO)
@@ -1345,9 +1368,15 @@ def _avisos_registrar(rec, args):
     r1 = r1 if isinstance(r1, int) and not isinstance(r1, bool) else None
     try:
         if r1 is not None and r1 >= GRANDE_RESPOSTAS and tipo in TIPOS_ESCRITA and res in ruim:
-            print("AVISO: tarefa grande (%d respostas ate a 1a entrega; a partir de %d a escrita "
-                  "erra bem mais de primeira). Na proxima: um objetivo por tarefa."
-                  % (r1, GRANDE_RESPOSTAS), file=sys.stderr)
+            t = tamanho_tipo(ler_registro(), tipo)
+            if t is None:
+                print("AVISO: tarefa grande (%d respostas ate a 1a entrega). Na proxima: um objetivo por tarefa."
+                      % r1, file=sys.stderr)
+            elif t["pesa"]:
+                print("AVISO: tarefa grande (%d respostas ate a 1a entrega; em %s, com %d ou mais passa de "
+                      "primeira %d/%d, contra %d/%d nas menores). Na proxima: um objetivo por tarefa."
+                      % (r1, tipo, t["corte"], t["gra"][0], t["gra"][1], t["peq"][0], t["peq"][1]),
+                      file=sys.stderr)
     except Exception:
         pass
     try:
@@ -1394,6 +1423,26 @@ def _avisos_registrar(rec, args):
                   "fim da tarefa custa bem mais que o comeco. Na proxima: entregas menores com arquivo de "
                   "notas, e a continuacao vai pra operario novo que le as notas." % (resp, extra),
                   file=sys.stderr)
+    except Exception:
+        pass
+    try:
+        ef = rec.get("effort")
+        if ef in EFFORT_CARO and res != "anulado":
+            usd = usd_do_registro(rec)
+            pad = effort_padrao(tipo, modelo)
+            print("AVISO: rodou em effort %s%s: acima de high o gasto sobe de 2,5 a 3 vezes por 1 a 3 pontos "
+                  "de acerto. Se nao foi ordem do usuario, passe effort no despacho%s."
+                  % (ef, (" (%s)" % fmt_usd(usd)) if usd is not None else "",
+                     (" (padrao de %s em %s: %s)" % (tipo, modelo, pad)) if pad is not None else ""),
+                  file=sys.stderr)
+    except Exception:
+        pass
+    try:
+        resp = rec.get("respostas")
+        if (tipo == "coordenacao" and modelo == "fable" and res != "anulado"
+                and isinstance(resp, int) and not isinstance(resp, bool) and resp >= ENGENHEIRO_LONGO):
+            print("AVISO: engenheiro longo (%d respostas): cada consulta retomada rele a conversa inteira com "
+                  "o cache frio. Uma visita = um engenheiro novo lendo a planta." % resp, file=sys.stderr)
     except Exception:
         pass
 
@@ -2072,6 +2121,7 @@ LIMITE_AGENTES_PADRAO = 20   # o Claude Code recusa o despacho acima disso ("Con
 FOLGA_AGENTES = 2            # o aviso sai quando faltam ate 2 vagas
 VIVO_JANELA_S = 6 * 3600     # sem "finished" e parado ha mais que isso = resto de sessao que caiu
 AGENTE_LONGO = 200           # respostas a partir das quais o registrar avisa do custo
+ENGENHEIRO_LONGO = 100       # respostas do engenheiro (fable em coordenacao) a partir das quais o registrar avisa
 
 
 def limite_agentes():

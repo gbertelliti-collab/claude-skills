@@ -2574,18 +2574,18 @@ class TestVivos(Base):
         self.meta("resto", idade_s=7 * 3600)          # sessao que caiu: nao conta
         self.meta("outra", sid="s2")                    # outra sessao: nao conta
         rc, d = self.vivos()
-        self.assertEqual((rc, d["vivos"], d["limite"]), (0, 2, 20))
+        self.assertEqual((rc, d["vivos"], d["limite"]), (0, 2, 64))
         self.assertEqual([a["agente"] for a in d["agentes"]], ["agent-vivo1", "agent-vivo2"])
         p = self.run_op("vivos", "--sessao", "s1")
         self.assertIn("2 agentes vivos na sessao s1", p.stdout)
-        self.assertIn("18 vagas", p.stdout)
+        self.assertIn("62 vagas", p.stdout)
 
     def test_versao_sem_marcador_nao_sabe(self):
         for i in range(3):
             self.meta("a%d" % i)
         rc, d = self.vivos()
         self.assertEqual((rc, d["vivos"]), (10, None))
-        for i in range(19):
+        for i in range(61):
             self.meta("b%d" % i)
         self.assertEqual(self.desp("[sonnet:front] cartao", sid="s1").stdout.strip(), "")
         rc, d = self.vivos(sid="naoexiste")
@@ -2597,21 +2597,21 @@ class TestVivos(Base):
         rc, d = self.vivos()
         self.assertEqual((rc, d["vivos"]), (0, 1))
 
-    def test_conta_agente_em_subpasta(self):
+    def test_nao_conta_agente_em_subpasta(self):
         self.meta("fim", finished=True)
         self.meta("w1", sub=os.path.join("workflows", "wf_1"), tipo="workflow-subagent")
         rc, d = self.vivos()
-        self.assertEqual((rc, d["vivos"]), (0, 1))
+        self.assertEqual((rc, d["vivos"]), (0, 0))
 
     def test_despacho_avisa_perto_do_limite(self):
         self.meta("fim", finished=True)
-        for i in range(17):
+        for i in range(61):
             self.meta("v%d" % i)
         self.assertEqual(self.desp("[sonnet:front] cartao", sid="s1").stdout.strip(), "")
-        self.meta("v17")
+        self.meta("v61")
         c = self.ctx(self.desp("[sonnet:front] cartao", sid="s1"))
-        self.assertIn("18 agentes vivos nesta sessao", c)
-        self.assertIn("acima de 20", c)
+        self.assertIn("62 agentes vivos nesta sessao", c)
+        self.assertIn("acima de 64", c)
         self.assertIn("nao re-tente", c)
         # agente que nao e da skill continua sem aviso, e outra sessao tambem
         p = self.desp("Explore the repo", st="Explore", model=None, prompt="x", sid="s1")
@@ -2649,7 +2649,7 @@ class TestVivos(Base):
         rc, d = self.vivos(env_extra=env)
         self.assertEqual(d["limite"], 5)
         rc, d = self.vivos(env_extra={"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "torto"})
-        self.assertEqual(d["limite"], 20)
+        self.assertEqual(d["limite"], 64)
 
     def test_modelo_grande_avisa_com_os_numeros_do_registro(self):
         self.grava("front", "opus", "de_primeira", n=2, brief=3, tokens_saida=200000)
